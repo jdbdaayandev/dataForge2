@@ -1,0 +1,123 @@
+use futures_util::TryStreamExt;
+use serde::{Deserialize, Serialize};
+use sqlx::{Column, Either, Executor, Row, TypeInfo, ValueRef};
+use std::time::Instant;
+use super::pool;
+
+const MAX_ROWS: usize = 1000;
+const MAX_BYTES: usize = 8 * 1024 * 1024;
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueryInput {
+    pub connection_id: String,
+    pub database: Option<String>,
+    pub sql: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueryColumn { name: String, data_type: String }
+
+#[derive(Serialize)]
+#[serde(tag = "kind", content = "value", rename_all = "camelCase")]
+enum Cell { Null, Text(String), Hex(String) }
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueryOutput {
+    columns: Vec<QueryColumn>,
+    rows: Vec<Vec<Cell>>,
+    affected_rows: String,
+    last_insert_id: String,
+    elapsed_ms: u64,
+    truncated: bool,
+}
+
+fn single_statement(sql: &str) -> Result<&str, String> {
+    let sql = sql.trim();
+    let sql = sql.strip_suffix(';').unwrap_or(sql).trim_end();
+    if sql.is_empty() || sql.len() > 1024 * 1024 || sql.contains(';') || sql.contains('\0') {
+        return Err("Enter one SQL statement (maximum 1 MiB). Embedded semicolons are not supported yet.".into());
+    }
+    Ok(sql)
+}
+
+fn quote_schema(name: &str) -> Result<String, String> {
+    if name.is_empty() || name.chars().count() > 64 || name.contains('\0') {
+        return Err("Invalid database name.".into());
+    }
+    Ok(format!("`{}`", name.replace('`', "``")))
+}
+
+fn query_error(error: sqlx::Error) -> String {
+    match error {
+        sqlx::Error::Database(db) => format!("SQLSTATE {}: {}", db.code().unwrap_or_else(|| "unknown".into()), db.message()),
+        _ => "Query failed. Check the connection and supported data types.".into(),
+    }
+}
+
+pub async fn execute(input: QueryInput) -> Result<QueryOutput, String> {
+    let sql = single_statement(&input.sql)?;
+    let schema = input.database.as_deref().map(quote_schema).transpose()?;
+    let started = Instant::now();
+    let pool = pool::get(&input.connection_id).await?;
+    let mut conn = pool.acquire().await.map_err(query_error)?;
+    // Never return a session changed by arbitrary SQL or USE to the shared pool.
+    conn.close_on_drop();
+    if let Some(schema) = schema {
+        let use_sql = format!("USE {schema}");
+        (&mut *conn).execute(use_sql.as_str()).await.map_err(query_error)?;
+    }
+    let mut output = QueryOutput { columns: vec![], rows: vec![], affected_rows: "0".into(), last_insert_id: "0".into(), elapsed_ms: 0, truncated: false };
+    let mut bytes = 0usize;
+    // Text protocol preserves decimal and large integer values without JS rounding.
+    let mut stream = (&mut *conn).fetch_many(sql);
+    while let Some(item) = stream.try_next().await.map_err(query_error)? {
+        match item {
+            Either::Left(result) => {
+                output.affected_rows = result.rows_affected().to_string();
+                output.last_insert_id = result.last_insert_id().to_string();
+            }
+            Either::Right(row) => {
+                if output.columns.is_empty() {
+                    output.columns = row.columns().iter().map(|c| QueryColumn { name: c.name().into(), data_type: c.type_info().name().into() }).collect();
+                }
+                if output.rows.len() >= MAX_ROWS { output.truncated = true; break; }
+                let mut cells = Vec::with_capacity(row.len());
+                for i in 0..row.len() {
+                    let raw = row.try_get_raw(i).map_err(query_error)?;
+                    if raw.is_null() { cells.push(Cell::Null); continue; }
+                    let data: Vec<u8> = row.try_get_unchecked(i).map_err(query_error)?;
+                    bytes = bytes.saturating_add(data.len().saturating_mul(2));
+                    if bytes > MAX_BYTES { break; }
+                    let kind = row.columns()[i].type_info().name();
+                    let binary = kind.contains("BINARY") || kind.contains("BLOB") || kind == "BIT" || kind == "GEOMETRY";
+                    if !binary {
+                        if let Ok(text) = std::str::from_utf8(&data) { cells.push(Cell::Text(text.into())); continue; }
+                    }
+                    cells.push(Cell::Hex(data.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join("")));
+                }
+                if bytes > MAX_BYTES { output.truncated = true; break; }
+                output.rows.push(cells);
+            }
+        }
+    }
+    drop(stream);
+    output.elapsed_ms = started.elapsed().as_millis() as u64;
+    Ok(output)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test] fn validates_single_statement() {
+        assert_eq!(single_statement(" SELECT 1; ").unwrap(), "SELECT 1");
+        assert!(single_statement("SELECT 1; SELECT 2").is_err());
+        assert!(single_statement(";").is_err());
+    }
+    #[test] fn quotes_database_names() {
+        assert_eq!(quote_schema("a`b").unwrap(), "`a``b`");
+        assert!(quote_schema("").is_err());
+    }
+}

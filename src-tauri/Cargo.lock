@@ -695,6 +695,7 @@ dependencies = [
 name = "dataforge2"
 version = "2.0.0"
 dependencies = [
+ "futures-util",
  "keyring",
  "serde",
  "serde_json",

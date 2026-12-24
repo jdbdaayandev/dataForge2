@@ -137,3 +137,10 @@ pub async fn database_mysql_triggers(connection_id: String, schema: String) -> R
 pub async fn database_mysql_events(connection_id: String, schema: String) -> Result<Vec<String>, String> {
     metadata::list_events(&connection_id, &schema).await
 }
+
+mod query;
+
+#[tauri::command]
+pub async fn database_mysql_execute(input: query::QueryInput) -> Result<query::QueryOutput, String> {
+    query::execute(input).await
+}

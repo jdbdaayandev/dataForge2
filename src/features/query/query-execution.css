@@ -1,0 +1,10 @@
+.df-execution-toolbar { display:flex; align-items:center; gap:5px; padding:5px 8px; flex-wrap:wrap; border-bottom:1px solid var(--app-border); font-size:11px; }
+.df-execution-toolbar button { display:inline-flex; align-items:center; gap:5px; padding:4px 8px; border:1px solid var(--app-border); border-radius:4px; color:var(--app-foreground); background:var(--app-surface); cursor:pointer; }
+.df-execution-toolbar button:hover:not(:disabled) { background:var(--app-secondary); }
+.df-execution-toolbar button:disabled { opacity:.45; cursor:default; }
+.df-execution-toolbar svg { width:13px; height:13px; }
+.df-execution-toolbar span { margin-left:auto; }
+.df-execution-output { flex:0 1 auto; max-height:35%; overflow:auto; padding:8px; border-top:1px solid var(--app-border); font-size:11px; overflow-wrap:anywhere; }
+.df-execution-preview { overflow:auto; }
+.df-execution-preview table { border-collapse:collapse; white-space:nowrap; }
+.df-execution-preview th,.df-execution-preview td { padding:4px 8px; border:1px solid var(--app-border); text-align:left; }

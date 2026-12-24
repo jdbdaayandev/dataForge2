@@ -1,0 +1,49 @@
+import { useLayoutEffect } from 'react';
+import Editor, { type OnMount } from '@monaco-editor/react';
+import type { Preferences } from '../settings/preferences';
+import { SQL_THEME, syncSqlTheme } from './monacoSetup';
+import './sql-editor.css';
+
+interface Props {
+    tabId: string;
+    value: string;
+    onChange: (value: string) => void;
+    preferences: Preferences;
+    onMount?: OnMount;
+}
+
+export default function SqlEditor({ tabId, value, onChange, preferences, onMount }: Props) {
+    useLayoutEffect(() => {
+        syncSqlTheme();
+        const observer = new MutationObserver(syncSqlTheme);
+        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+        return () => observer.disconnect();
+    }, []);
+
+    return <div className="df-sql-editor">
+        <Editor
+            path={`inmemory://dataforge/query/${encodeURIComponent(tabId)}.sql`}
+            onMount={onMount}
+            language="sql"
+            theme={SQL_THEME}
+            value={value}
+            onChange={next => onChange(next ?? '')}
+            loading={<span role="status">Loading SQL editor…</span>}
+            height="100%"
+            options={{
+                ariaLabel: 'SQL draft',
+                automaticLayout: true,
+                fontFamily: 'Consolas, monospace',
+                fontSize: preferences.editorFontSize,
+                tabSize: preferences.tabSize,
+                wordWrap: preferences.wordWrap ? 'on' : 'off',
+                lineNumbers: preferences.lineNumbers ? 'on' : 'off',
+                minimap: { enabled: false },
+                scrollBeyondLastLine: false,
+                fixedOverflowWidgets: true,
+                padding: { top: 8, bottom: 8 },
+                insertSpaces: true,
+            }}
+        />
+    </div>;
+}

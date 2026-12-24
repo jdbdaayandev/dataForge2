@@ -1,0 +1,2 @@
+.df-sql-editor { flex: 1; min-height: 0; min-width: 0; position: relative; overflow: hidden; background: var(--app-background); color: var(--app-foreground); }
+.df-sql-editor > section { position: absolute; inset: 0; }
