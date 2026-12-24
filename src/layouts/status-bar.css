@@ -1,0 +1,12 @@
+.df-status{min-width:0;overflow:hidden;gap:6px;height:24px;flex-shrink:0}
+.df-status-item{display:flex;align-items:center;gap:5px;min-width:0;max-width:32%;white-space:nowrap}
+.df-status-item svg,.df-status .status-dot,.df-status .status-divider{flex-shrink:0}
+.df-status-truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.df-status-offline{color:var(--app-muted);flex-shrink:0}
+.df-status-ready{background:var(--app-success)}
+.df-status-error{color:var(--app-danger)}
+.df-status-spin{animation:df-status-spin 1s linear infinite;color:var(--app-primary)}
+.df-status-version,.df-status-count{flex-shrink:0}
+@keyframes df-status-spin{to{transform:rotate(360deg)}}
+@media(max-width:850px){.df-status-count{display:none}.df-status-item{max-width:40%}}
+@media(prefers-reduced-motion:reduce){.df-status-spin{animation:none}}

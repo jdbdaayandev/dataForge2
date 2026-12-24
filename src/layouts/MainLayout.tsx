@@ -25,17 +25,18 @@ export default function MainLayout() {
   const [storageError,setStorageError] = useState("");
   const persist = (next:Connection[]) => {saveConnections(next);setItems(next);};
   const [preferences,setPreferences] = useState(loadPreferences);
-  const [sidebarVisible, setSidebarVisible] = useState(preferences.sidebar);
+  const sidebarVisible = preferences.sidebar;
   const { theme, setTheme, setPreview } = useTheme();
   const [dialog, setDialog] = useState<"about" | "appearance" | "palette" | null>(null);
   const [tabs,setTabs] = useState<{id:string;title:string;sql:string}[]>([]);
   const [active,setActive] = useState("home");
+  const [selectedConnectionId,setSelectedConnectionId] = useState("");
   const counter = useRef(0);
   const newTab = () => { const n=++counter.current; const id=`query-${n}`;setTabs(t=>[...t,{id,title:`Query ${n}`,sql:""}]);setActive(id); };
   const closeTab = (id:string) => { const tab=tabs.find(t=>t.id===id);if(tab?.sql.trim()&&!window.confirm(`Discard unsaved SQL in ${tab.title}?`))return;const next=tabs.filter(t=>t.id!==id);setTabs(next);if(active===id)setActive(next[next.length-1]?.id??"home"); };
   const closeMany = (keep:string|null) => {if(tabs.some(t=>t.id!==keep&&t.sql.trim())&&!window.confirm("Discard unsaved SQL in the closing tabs?"))return;setTabs(t=>t.filter(x=>x.id===keep));setActive(keep??"home");};
   const modal = useRef<HTMLDialogElement>(null);
-  const toggleSidebar = () => setSidebarVisible(value => !value);
+  const toggleSidebar = () => { const next = {...preferences, sidebar: !preferences.sidebar}; savePreferences(next); setPreferences(next); };
   useEffect(() => {
     if (dialog && dialog !== "appearance" && !modal.current?.open) modal.current?.showModal();
     if ((!dialog || dialog === "appearance") && modal.current?.open) modal.current.close();
@@ -55,12 +56,12 @@ export default function MainLayout() {
     <TitleBar/>
     <MenuBar theme={theme} setTheme={setTheme} sidebarVisible={sidebarVisible}/>
     {preferences.toolbar && <Toolbar sidebarVisible={sidebarVisible}/>}
-    <WorkspaceLayout tabs={tabs} active={active} onActivate={setActive} onCloseTab={closeTab} onNewTab={newTab} onSql={(id,sql)=>setTabs(t=>t.map(x=>x.id===id?{...x,sql}:x))} sidebarVisible={sidebarVisible} items={items} onNew={()=>setEditor("new")} onEdit={setEditor} onRemove={setRemove}/>
+    <WorkspaceLayout preferences={preferences} selectedConnectionId={selectedConnectionId} onSelectConnection={setSelectedConnectionId} tabs={tabs} active={active} onActivate={setActive} onCloseTab={closeTab} onNewTab={newTab} onSql={(id,sql)=>setTabs(t=>t.map(x=>x.id===id?{...x,sql}:x))} sidebarVisible={sidebarVisible} items={items} onNew={()=>setEditor("new")} onEdit={setEditor} onRemove={setRemove}/>
     {editor && <ConnectionDialog initial={editor === "new" ? undefined : editor} onClose={()=>setEditor(null)} onSave={item=>{persist(items.some(x=>x.id===item.id)?items.map(x=>x.id===item.id?item:x):[...items,item]);setEditor(null);}}/>}
     {remove && <ConfirmDialog open title="Remove connection" danger message={`Remove ${remove.name} from saved connections? No database data will be deleted.`} onClose={()=>setRemove(null)} onConfirm={()=>{try{persist(items.filter(x=>x.id!==remove.id));setRemove(null);}catch(err){setStorageError(String(err));setRemove(null);}}}/>}
     {storageError && <div role="alert" className="px-3 py-2">{storageError}<Button onClick={()=>setStorageError("")}>Dismiss</Button></div>}
-    <CommandError/>{preferences.statusBar && <StatusBar/>}
-    {dialog === "appearance" && <Settings theme={theme} preferences={preferences} onPreview={setPreview} onClose={()=>{setPreview(null);setDialog(null);}} onApply={(p,t)=>{savePreferences(p);setPreferences(p);setSidebarVisible(p.sidebar);setTheme(t);setPreview(null);}}/>}
+    <CommandError/>{preferences.statusBar && <StatusBar connection={items.find(x=>x.id===selectedConnectionId)} activeTab={tabs.find(x=>x.id===active)} tabCount={tabs.length} connectionCount={items.length}/>}
+    {dialog === "appearance" && <Settings theme={theme} preferences={preferences} onPreview={setPreview} onClose={()=>{setPreview(null);setDialog(null);}} onApply={(p,t)=>{savePreferences(p);setPreferences(p);setTheme(t);setPreview(null);}}/>}
     <dialog ref={modal} className={`app-dialog${dialog === "palette" ? " palette-dialog" : ""}`} aria-label={dialog === "palette" ? "Command palette" : dialog === "appearance" ? "Appearance" : "About DataForge"} onCancel={event => { event.preventDefault(); setDialog(null); }}>
       {dialog === "palette" ? <CommandPalette close={() => setDialog(null)}/> : <>
         <div className="about-brand"><BrandLogo size={48}/><h2>DataForge</h2></div>

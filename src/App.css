@@ -128,3 +128,10 @@ button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-v
 .command-error span {overflow-wrap:anywhere}
 
 }
+
+/* Phase 1.10: scalable interface controls and density. */
+.app-shell .df-button,.app-shell .df-input,.app-shell .df-tab,.app-shell .menu-bar button,.app-shell .explorer-search input {font-size:inherit}
+.app-shell.df-comfortable .df-button:not([data-size=icon]) {min-height:34px}
+.app-shell.df-comfortable .df-input {height:36px}
+.app-shell.df-comfortable .df-tab {padding-inline:16px}
+.app-shell.df-comfortable .explorer button[aria-expanded] {padding-block:9px}
