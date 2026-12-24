@@ -59,3 +59,13 @@ mod tests {
     use super::*;
     #[test] fn validates_ids() { assert!(validate("abc-123").is_ok()); assert!(validate("../bad").is_err()); assert!(validate("").is_err()); }
 }
+
+/// Check actual server availability, not merely whether a pool exists.
+pub async fn health(id: &str) -> Result<(), String> {
+    let pool = get(id).await?;
+    tokio::time::timeout(Duration::from_secs(5), async {
+        sqlx::query("SELECT 1").execute(&pool).await
+            .map(|_| ())
+            .map_err(|_| "Database server is unavailable. Check the server and network, then reconnect.".to_string())
+    }).await.map_err(|_| "Database health check timed out. Try reconnecting.".to_string())?
+}

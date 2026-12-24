@@ -28,7 +28,30 @@ export interface MysqlPoolStatus {
     idle: number;
 }
 
+export interface ServerCompatibility {
+    rawVersion: string;
+    family: "mariadb" | "mysqlCompatible" | "unknown";
+    major: number | null;
+    minor: number | null;
+    patch: number | null;
+    targetVersion: boolean;
+}
+
+export interface MysqlSessionSnapshot {
+    state: "connected" | "disconnected" | "unavailable";
+    version: string | null;
+    size: number;
+    idle: number;
+    compatibility: ServerCompatibility | null;
+}
+
 export const database = {
+    mysqlSession: (connectionId: string): Promise<MysqlSessionSnapshot> =>
+        invoke<MysqlSessionSnapshot>("database_mysql_session", { connectionId }),
+    mysqlCompatibility: (connectionId: string): Promise<ServerCompatibility> =>
+        invoke<ServerCompatibility>("database_mysql_compatibility", { connectionId }),
+    mysqlHealth: (connectionId: string): Promise<void> =>
+        invoke<void>("database_mysql_health", { connectionId }),
     connectMysql: (connectionId: string, input: MysqlConnectionInput, useSavedPassword = false): Promise<MysqlServerInfo> =>
         invoke<MysqlServerInfo>("database_mysql_connect", { connectionId, input, useSavedPassword }),
     disconnectMysql: (connectionId: string): Promise<void> =>

@@ -81,3 +81,22 @@ pub async fn database_mysql_disconnect(connection_id: String) -> Result<(), Stri
 pub async fn database_mysql_pool_status(connection_id: String) -> Result<models::MysqlPoolStatus, String> {
     pool::status(&connection_id).await
 }
+
+#[tauri::command]
+pub async fn database_mysql_health(connection_id: String) -> Result<(), String> {
+    pool::health(&connection_id).await
+}
+
+mod compatibility;
+
+#[tauri::command]
+pub async fn database_mysql_compatibility(connection_id: String) -> Result<compatibility::ServerCompatibility, String> {
+    compatibility::inspect(&connection_id).await
+}
+
+mod session;
+
+#[tauri::command]
+pub async fn database_mysql_session(connection_id: String) -> Result<session::SessionSnapshot, String> {
+    session::inspect(&connection_id).await
+}
