@@ -100,3 +100,40 @@ mod session;
 pub async fn database_mysql_session(connection_id: String) -> Result<session::SessionSnapshot, String> {
     session::inspect(&connection_id).await
 }
+
+mod metadata;
+
+#[tauri::command]
+pub async fn database_mysql_schemas(connection_id: String) -> Result<Vec<metadata::SchemaMetadata>, String> {
+    metadata::list_schemas(&connection_id).await
+}
+
+#[tauri::command]
+pub async fn database_mysql_tables(connection_id: String, schema: String) -> Result<Vec<String>, String> {
+    metadata::list_tables(&connection_id, &schema).await
+}
+
+#[tauri::command]
+pub async fn database_mysql_views(connection_id: String, schema: String) -> Result<Vec<String>, String> {
+    metadata::list_views(&connection_id, &schema).await
+}
+
+#[tauri::command]
+pub async fn database_mysql_procedures(connection_id: String, schema: String) -> Result<Vec<String>, String> {
+    metadata::list_procedures(&connection_id, &schema).await
+}
+
+#[tauri::command]
+pub async fn database_mysql_functions(connection_id: String, schema: String) -> Result<Vec<String>, String> {
+    metadata::list_functions(&connection_id, &schema).await
+}
+
+#[tauri::command]
+pub async fn database_mysql_triggers(connection_id: String, schema: String) -> Result<Vec<String>, String> {
+    metadata::list_triggers(&connection_id, &schema).await
+}
+
+#[tauri::command]
+pub async fn database_mysql_events(connection_id: String, schema: String) -> Result<Vec<String>, String> {
+    metadata::list_events(&connection_id, &schema).await
+}

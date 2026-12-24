@@ -45,7 +45,26 @@ export interface MysqlSessionSnapshot {
     compatibility: ServerCompatibility | null;
 }
 
+export interface SchemaMetadata {
+    name: string;
+    system: boolean;
+}
+
 export const database = {
+    mysqlEvents: (connectionId: string, schema: string): Promise<string[]> =>
+        invoke<string[]>("database_mysql_events", { connectionId, schema }),
+    mysqlTriggers: (connectionId: string, schema: string): Promise<string[]> =>
+        invoke<string[]>("database_mysql_triggers", { connectionId, schema }),
+    mysqlFunctions: (connectionId: string, schema: string): Promise<string[]> =>
+        invoke<string[]>("database_mysql_functions", { connectionId, schema }),
+    mysqlProcedures: (connectionId: string, schema: string): Promise<string[]> =>
+        invoke<string[]>("database_mysql_procedures", { connectionId, schema }),
+    mysqlViews: (connectionId: string, schema: string): Promise<string[]> =>
+        invoke<string[]>("database_mysql_views", { connectionId, schema }),
+    mysqlTables: (connectionId: string, schema: string): Promise<string[]> =>
+        invoke<string[]>("database_mysql_tables", { connectionId, schema }),
+    mysqlSchemas: (connectionId: string): Promise<SchemaMetadata[]> =>
+        invoke<SchemaMetadata[]>("database_mysql_schemas", { connectionId }),
     mysqlSession: (connectionId: string): Promise<MysqlSessionSnapshot> =>
         invoke<MysqlSessionSnapshot>("database_mysql_session", { connectionId }),
     mysqlCompatibility: (connectionId: string): Promise<ServerCompatibility> =>

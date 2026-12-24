@@ -24,3 +24,54 @@
 @keyframes df-session-spin { to { transform:rotate(360deg); } }
 
 .df-explorer-db i[data-state="unavailable"] { background: #d97706; }
+
+
+.df-schema-list { margin-left: 22px; padding-left: 7px; border-left: 1px solid var(--app-border); }
+.df-schema-row { display:flex; align-items:center; gap:7px; min-height:23px; padding:3px 5px; font-size:11px; line-height:1.35; min-width:0; }
+.df-schema-row svg { flex:none; }
+.df-schema-user { color:var(--app-primary); }
+.df-schema-system { color:var(--app-muted); }
+.df-schema-message { display:flex; flex-wrap:wrap; align-items:center; gap:5px; padding:5px; font-size:11px; color:var(--app-muted); overflow-wrap:anywhere; }
+.df-schema-retry { color:var(--app-primary); text-decoration:underline; padding:2px 4px; }
+
+/* Phase 4.3: compact expandable database tree */
+.app-shell .explorer .df-tree-toggle {
+    display:flex; align-items:center; gap:5px; width:100%; min-width:0;
+    min-height:23px; padding:3px 5px; font-size:11px; line-height:1.35;
+    text-align:left; border-radius:4px; background:transparent;
+}
+.app-shell .explorer .df-tree-toggle:hover { background:var(--app-secondary); }
+.df-tree-toggle > svg { flex:none; }
+.df-tree-toggle > svg:first-child { color:var(--app-muted); }
+.df-object-folders { margin-left:12px; padding-left:5px; border-left:1px solid var(--app-border); }
+.df-object-folder-icon { color:#d49a38; fill:#d49a3826; }
+.df-object-placeholder { padding:4px 5px 4px 23px; font-size:10px; color:var(--app-muted); overflow-wrap:anywhere; }
+
+.df-table-list { padding-left: 16px; min-width: 0; }
+.df-table-node { display: flex; align-items: center; gap: 6px; min-height: 23px; padding: 2px 4px; font-size: 11px; min-width: 0; }
+.df-table-node svg { flex-shrink: 0; color: var(--app-primary); }
+.df-table-node span { min-width: 0; }
+.df-table-node:hover { background: var(--app-secondary); border-radius: 3px; }
+
+.df-table-node .df-view-icon { color: #14b8a6; }
+
+/* Phase 4.5.1: separate database opening from tree expansion */
+.df-schema-entry { display:flex; align-items:center; gap:5px; min-height:23px; padding:0 5px; border-radius:4px; min-width:0; }
+.df-schema-entry:hover { background:var(--app-secondary); }
+.df-schema-entry.is-selected { background:var(--app-selection); color:var(--app-selection-text); }
+.df-schema-chevron { display:grid; place-items:center; width:12px; height:23px; flex:none; color:var(--app-muted); padding:0; }
+.app-shell .explorer .df-schema-name { display:flex; align-items:center; gap:5px; flex:1; min-width:0; min-height:23px; padding:2px 0; font-size:11px; line-height:1.35; text-align:left; }
+.df-schema-name svg { flex:none; }
+.df-schema-menu-divider { height:1px; background:var(--app-border); margin:3px 4px; }
+.df-explorer-context-item:disabled { opacity:.45; cursor:not-allowed; background:transparent; }
+
+.df-table-node .df-procedure-icon { color: #a78bfa; }
+.df-table-node .df-function-icon { color: #f59e0b; }
+
+.df-table-node .df-trigger-icon { color: #e87979; }
+.df-table-node .df-event-icon { color: #60a5fa; }
+
+/* Phase 4.10 */
+.df-object-action-node { width:100%; text-align:left; border-radius:3px; }
+.df-object-action-node:focus-visible,.df-explorer-context-item:focus-visible { outline:1px solid var(--app-primary); outline-offset:-1px; }
+.df-explorer-context { max-height:calc(100vh - 8px); overflow:auto; }

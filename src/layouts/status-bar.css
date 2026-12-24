@@ -10,3 +10,8 @@
 @keyframes df-status-spin{to{transform:rotate(360deg)}}
 @media(max-width:850px){.df-status-count{display:none}.df-status-item{max-width:40%}}
 @media(prefers-reduced-motion:reduce){.df-status-spin{animation:none}}
+
+.df-status-connection { color: var(--app-muted); flex-shrink: 0; }
+.df-status-connection[data-state="connected"] { color: var(--app-success); }
+.df-status-connection[data-state="unavailable"] { color: var(--app-danger); }
+.df-status-connection[data-state="connecting"], .df-status-connection[data-state="disconnecting"] { color: var(--app-primary); }
