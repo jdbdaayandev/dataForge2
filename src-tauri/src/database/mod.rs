@@ -144,3 +144,6 @@ mod query;
 pub async fn database_mysql_execute(input: query::QueryInput) -> Result<query::QueryOutput, String> {
     query::execute(input).await
 }
+
+#[tauri::command]
+pub fn database_mysql_cancel(request_id: String) -> Result<bool, String> { query::cancel(request_id) }

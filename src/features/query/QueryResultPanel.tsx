@@ -29,6 +29,7 @@ export default function QueryResultPanel({ state, maximized, onToggleMaximize, o
             </div>
             {active === 'Messages' && <div className="df-result-details">
                 <div role={state.status === 'error' ? 'alert' : 'status'} className={state.status === 'error' ? 'df-message-error' : ''}>{message}</div>
+                {state.status === 'error' && state.diagnostic && <><dl><dt>Error code</dt><dd>{state.diagnostic.number ?? '—'}</dd><dt>SQLSTATE</dt><dd>{state.diagnostic.sqlState ?? '—'}</dd><dt>Statement line</dt><dd>{state.diagnostic.line ?? '—'}</dd></dl>{state.diagnostic.hint && <p>{state.diagnostic.hint}</p>}<button type="button" onClick={() => { void navigator.clipboard.writeText([state.diagnostic?.number, state.diagnostic?.sqlState, message].filter(v=>v!==undefined).join(' · ')).catch(()=>{}); }}>Copy error details</button></>}
                 {result?.truncated && <p>Result truncated by backend limits. Additional rows may exist.</p>}
                 {result && <p>Affected rows: {result.affectedRows} · Last insert ID: {result.lastInsertId}</p>}
             </div>}

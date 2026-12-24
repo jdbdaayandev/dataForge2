@@ -16,6 +16,8 @@ pub struct QueryInput {
     pub page: Option<u32>,
     pub limit: Option<usize>,
     pub count: Option<bool>,
+    pub request_id: Option<String>,
+    pub timeout_seconds: Option<u64>,
 }
 
 #[derive(Serialize)]
@@ -81,12 +83,55 @@ fn quote_schema(name: &str) -> Result<String, String> {
 
 fn query_error(error: sqlx::Error) -> String {
     match error {
-        sqlx::Error::Database(db) => format!("SQLSTATE {}: {}", db.code().unwrap_or_else(|| "unknown".into()), db.message()),
+        sqlx::Error::Database(db) => {
+            let number = db.try_downcast_ref::<sqlx::mysql::MySqlDatabaseError>().map(|e| e.number());
+            serde_json::json!({"kind":"database", "number":number, "sqlState":db.code().as_deref(), "message":db.message()}).to_string()
+        }
+        sqlx::Error::PoolTimedOut => serde_json::json!({"kind":"connection", "message":"Timed out waiting for a database connection."}).to_string(),
+        sqlx::Error::PoolClosed => serde_json::json!({"kind":"connection", "message":"The connection pool is closed."}).to_string(),
+        sqlx::Error::Io(_) => serde_json::json!({"kind":"connection", "message":"Database communication failed."}).to_string(),
         _ => "Query failed. Check the connection and supported data types.".into(),
     }
 }
 
+// Cancellation drops the execution future and its dedicated close-on-drop session.
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+use tokio::sync::oneshot;
+static RUNS: OnceLock<Mutex<HashMap<String, oneshot::Sender<()>>>> = OnceLock::new();
+fn runs() -> &'static Mutex<HashMap<String, oneshot::Sender<()>>> { RUNS.get_or_init(|| Mutex::new(HashMap::new())) }
+struct RunGuard(String);
+impl Drop for RunGuard { fn drop(&mut self) { if let Ok(mut map) = runs().lock() { map.remove(&self.0); } } }
+pub fn cancel(id: String) -> Result<bool, String> {
+    let mut map = runs().lock().map_err(|_| "Cancellation registry unavailable.")?;
+    // Keep the entry reserved until the original execution has finished.
+    if let Some(sender) = map.get_mut(&id) {
+        let (replacement, _) = oneshot::channel();
+        return Ok(std::mem::replace(sender, replacement).send(()).is_ok());
+    }
+    Ok(false)
+}
 pub async fn execute(input: QueryInput) -> Result<QueryOutput, String> {
+    let seconds = input.timeout_seconds.unwrap_or(60).clamp(1, 3600);
+    let duration = std::time::Duration::from_secs(seconds);
+    let timeout_error = || serde_json::json!({"kind":"timeout","message":"Query timed out. Server-side effects may already have occurred; verify before retrying."}).to_string();
+    let Some(id) = input.request_id.clone() else { return tokio::time::timeout(duration, execute_inner(input)).await.map_err(|_| timeout_error())?; };
+    if id.is_empty() || id.len() > 128 { return Err("Invalid request ID.".into()); }
+    let (tx, rx) = oneshot::channel();
+    {
+        let mut map = runs().lock().map_err(|_| "Cancellation registry unavailable.")?;
+        if map.contains_key(&id) { return Err("Duplicate request ID.".into()); }
+        map.insert(id.clone(), tx);
+    }
+    let _guard = RunGuard(id);
+    tokio::select! {
+        biased;
+        _ = rx => Err(serde_json::json!({"kind":"cancelled","message":"Query stopped locally. Server-side effects may already have occurred; verify before retrying."}).to_string()),
+        result = tokio::time::timeout(duration, execute_inner(input)) => result.map_err(|_| timeout_error())?,
+    }
+}
+
+async fn execute_inner(input: QueryInput) -> Result<QueryOutput, String> {
     let sql = single_statement(&input.sql)?;
     let paging = input.page.is_some() && pageable(sql);
     if input.page.unwrap_or(1) > 1 && !paging { return Err("This statement cannot be safely paginated.".into()); }

@@ -7,6 +7,8 @@ export interface QueryInput {
     page?: number;
     limit?: number;
     count?: boolean;
+    requestId?: string;
+    timeoutSeconds?: number;
 }
 export type QueryCell = { kind: 'null' } | { kind: 'text' | 'hex'; value: string };
 export interface QueryResult {
@@ -24,3 +26,5 @@ export interface QueryResult {
 export function executeQuery(input: QueryInput): Promise<QueryResult> {
     return invoke<QueryResult>('database_mysql_execute', { input });
 }
+
+export function cancelQuery(requestId: string): Promise<boolean> { return invoke<boolean>('database_mysql_cancel', { requestId }); }

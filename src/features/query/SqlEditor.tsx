@@ -23,7 +23,15 @@ export default function SqlEditor({ tabId, value, onChange, preferences, onMount
     return <div className="df-sql-editor">
         <Editor
             path={`inmemory://dataforge/query/${encodeURIComponent(tabId)}.sql`}
-            onMount={onMount}
+            onMount={(ed, monaco) => {
+                const clearing = ed.onDidChangeModelContent(() => {
+                    if (!ed.getValue().trim()) {
+                        ed.trigger('dataforge-clear', 'hideSuggestWidget', null);
+                    }
+                });
+                ed.onDidDispose(() => clearing.dispose());
+                onMount?.(ed, monaco);
+            }}
             language="sql"
             theme={SQL_THEME}
             value={value}
@@ -33,6 +41,10 @@ export default function SqlEditor({ tabId, value, onChange, preferences, onMount
             options={{
                 ariaLabel: 'SQL draft',
                 automaticLayout: true,
+                quickSuggestions: { other: true, comments: false, strings: false },
+                quickSuggestionsDelay: 0,
+                suggestOnTriggerCharacters: true,
+                wordBasedSuggestions: 'off',
                 fontFamily: 'Consolas, monospace',
                 fontSize: preferences.editorFontSize,
                 tabSize: preferences.tabSize,
