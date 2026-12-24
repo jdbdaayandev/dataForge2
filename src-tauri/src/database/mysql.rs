@@ -3,21 +3,7 @@ use std::time::{Duration, Instant};
 use super::models::{MysqlConnectionInput, MysqlServerInfo};
 
 pub async fn probe(input: MysqlConnectionInput) -> Result<MysqlServerInfo, String> {
-    if input.host.trim().is_empty() || input.username.trim().is_empty() || input.port == 0 {
-        return Err("Host, username and a valid port are required.".into());
-    }
-    let ssl = match input.tls_mode.as_str() {
-        "required" => MySqlSslMode::Required,
-        "verifyIdentity" => MySqlSslMode::VerifyIdentity,
-        "disabled" => MySqlSslMode::Disabled,
-        _ => return Err("Invalid TLS mode.".into()),
-    };
-    let mut options = MySqlConnectOptions::new().host(input.host.trim())
-        .port(input.port).username(input.username.trim()).ssl_mode(ssl);
-    // A passwordless account must not be sent an explicitly empty password.
-    if !input.password.is_empty() {
-        options = options.password(&input.password);
-    }
+    let options = connection_options(&input)?;
     let timeout = Duration::from_secs(input.timeout_seconds.clamp(1, 60));
     tokio::time::timeout(timeout, async move {
         let started = Instant::now();
@@ -29,7 +15,7 @@ pub async fn probe(input: MysqlConnectionInput) -> Result<MysqlServerInfo, Strin
     }).await.map_err(|_| "Connection timed out.".to_string())?
 }
 
-fn safe_error(error: sqlx::Error, password: &str) -> String {
+pub(super) fn safe_error(error: sqlx::Error, password: &str) -> String {
     match error {
         sqlx::Error::Database(db) => {
             let code = db.code().unwrap_or_else(|| "unknown".into());
@@ -45,4 +31,23 @@ fn safe_error(error: sqlx::Error, password: &str) -> String {
         sqlx::Error::Protocol(_) => "MySQL protocol negotiation failed. Check server version and authentication plugin.".into(),
         _ => "MySQL connection failed. Check server configuration.".into(),
     }
+}
+
+pub(super) fn connection_options(input: &MysqlConnectionInput) -> Result<MySqlConnectOptions, String> {
+    if input.host.trim().is_empty() || input.username.trim().is_empty() || input.port == 0 {
+        return Err("Host, username and a valid port are required.".into());
+    }
+    let ssl = match input.tls_mode.as_str() {
+        "required" => MySqlSslMode::Required,
+        "verifyIdentity" => MySqlSslMode::VerifyIdentity,
+        "disabled" => MySqlSslMode::Disabled,
+        _ => return Err("Invalid TLS mode.".into()),
+    };
+    let mut options = MySqlConnectOptions::new().host(input.host.trim())
+        .port(input.port).username(input.username.trim()).ssl_mode(ssl);
+    // A passwordless account must not be sent an explicitly empty password.
+    if !input.password.is_empty() {
+        options = options.password(&input.password);
+    }
+    Ok(options)
 }

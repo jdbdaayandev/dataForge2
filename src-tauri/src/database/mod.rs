@@ -58,3 +58,26 @@ pub async fn database_mysql_probe_saved(mut input: models::MysqlConnectionInput,
         .ok_or_else(|| "Saved password not found.".to_string())?;
     mysql::probe(input).await
 }
+
+mod pool;
+
+#[tauri::command]
+pub async fn database_mysql_connect(connection_id: String, mut input: models::MysqlConnectionInput, use_saved_password: bool) -> Result<models::MysqlServerInfo, String> {
+    if use_saved_password {
+        let id = connection_id.clone();
+        input.password = tauri::async_runtime::spawn_blocking(move || credentials::load(&id))
+            .await.map_err(|_| "Credential operation failed.".to_string())??
+            .ok_or_else(|| "Saved password not found.".to_string())?;
+    }
+    pool::connect(connection_id, input).await
+}
+
+#[tauri::command]
+pub async fn database_mysql_disconnect(connection_id: String) -> Result<(), String> {
+    pool::disconnect(&connection_id).await
+}
+
+#[tauri::command]
+pub async fn database_mysql_pool_status(connection_id: String) -> Result<models::MysqlPoolStatus, String> {
+    pool::status(&connection_id).await
+}

@@ -37,3 +37,12 @@ pub struct MysqlServerInfo {
     pub version: String,
     pub latency_ms: u64,
 }
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MysqlPoolStatus {
+    pub connected: bool,
+    pub version: Option<String>,
+    pub size: u32,
+    pub idle: usize,
+}

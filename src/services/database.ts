@@ -21,7 +21,20 @@ export interface MysqlConnectionInput {
 
 export interface MysqlServerInfo { version: string; latencyMs: number; }
 
+export interface MysqlPoolStatus {
+    connected: boolean;
+    version: string | null;
+    size: number;
+    idle: number;
+}
+
 export const database = {
+    connectMysql: (connectionId: string, input: MysqlConnectionInput, useSavedPassword = false): Promise<MysqlServerInfo> =>
+        invoke<MysqlServerInfo>("database_mysql_connect", { connectionId, input, useSavedPassword }),
+    disconnectMysql: (connectionId: string): Promise<void> =>
+        invoke<void>("database_mysql_disconnect", { connectionId }),
+    mysqlPoolStatus: (connectionId: string): Promise<MysqlPoolStatus> =>
+        invoke<MysqlPoolStatus>("database_mysql_pool_status", { connectionId }),
     probeMysql: (input: MysqlConnectionInput): Promise<MysqlServerInfo> =>
         invoke<MysqlServerInfo>("database_mysql_probe", { input }),
     probeSavedMysql: (input: MysqlConnectionInput, connectionId: string): Promise<MysqlServerInfo> =>
