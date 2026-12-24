@@ -1,0 +1,26 @@
+.df-dialog { position:fixed; inset:0; margin:auto; width:480px; max-width:calc(100% - 32px); max-height:calc(100% - 32px); overflow:auto; padding:0; border:1px solid var(--app-border); border-radius:8px; background:var(--app-surface); color:var(--app-foreground); box-shadow:0 20px 70px #0007; box-sizing:border-box; }
+.df-dialog::backdrop {background:#0008;}
+.df-dialog-header {display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 14px; border-bottom:1px solid var(--app-border);}
+.df-dialog-header strong {font-size:13px; font-weight:600;}
+.df-dialog-body {padding:18px;}
+.df-dialog-footer {display:flex; justify-content:flex-end; gap:8px; padding:12px 18px; border-top:1px solid var(--app-border);}
+.df-input {appearance:none; box-sizing:border-box; width:100%; min-width:0; height:32px; padding:0 10px; border:1px solid var(--app-border); border-radius:4px; background:var(--app-background); color:var(--app-foreground); font:inherit; font-size:12px;}
+.df-input::placeholder {color:var(--app-muted);}
+.df-input:focus {outline:1px solid var(--app-primary); outline-offset:0; border-color:var(--app-primary);}
+.df-button {display:inline-flex; align-items:center; justify-content:center; gap:6px; flex-shrink:0; height:32px; padding:0 12px; border:1px solid transparent; border-radius:4px; background:var(--app-secondary); color:var(--app-foreground); font:inherit; font-size:12px; cursor:pointer; white-space:nowrap;}
+.df-button svg {width:16px;height:16px;}
+.df-button[data-size=sm] {height:28px;padding:0 8px;}
+.df-button[data-size=icon] {width:28px;height:28px;padding:0;}
+.df-button[data-variant=outline] {background:var(--app-background);border-color:var(--app-border);}
+.df-button[data-variant=ghost] {background:transparent;}
+.df-button[data-variant=primary] {background:var(--app-primary);color:var(--app-background);font-weight:600;}
+.df-button[data-variant=danger] {background:var(--app-danger);color:#fff;}
+.df-button:hover:not(:disabled) {filter:brightness(1.12);}
+.df-button[data-variant=ghost]:hover:not(:disabled),.df-button[data-variant=outline]:hover:not(:disabled) {background:var(--app-secondary);}
+.df-button:disabled,.df-input:disabled {opacity:.5;cursor:not-allowed;}
+.df-button:focus-visible,.df-theme-picker button:focus-visible {outline:2px solid var(--app-primary);outline-offset:-2px;}
+.df-theme-picker {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px;}
+.df-theme-picker button {display:flex;align-items:center;gap:8px;min-height:34px;padding:6px 9px;border:1px solid var(--app-border);border-radius:4px;background:var(--app-background);color:var(--app-foreground);text-align:left;font:inherit;font-size:12px;cursor:pointer;}
+.df-theme-picker button:hover {background:var(--app-secondary);}
+.df-theme-picker button[aria-pressed=true] {border-color:var(--app-primary);background:var(--app-selection);color:var(--app-selection-text);}
+.df-theme-picker button svg:last-child {margin-left:auto;flex-shrink:0;}

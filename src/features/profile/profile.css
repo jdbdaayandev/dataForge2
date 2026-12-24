@@ -1,0 +1,7 @@
+.df-profile { position:relative; flex:none; margin-left:4px; padding-left:8px; border-left:1px solid var(--app-border); }
+.df-profile .df-profile-trigger { display:grid; place-items:center; width:32px; height:32px; padding:0; border:1px solid var(--app-border); border-radius:50%; background:var(--app-secondary); color:var(--app-primary); }
+.df-profile-trigger:hover,.df-profile-trigger[aria-expanded=true] { filter:brightness(1.15); }
+.df-profile-panel { position:absolute; right:0; top:calc(100% + 8px); width:190px; z-index:100; padding:4px; border:1px solid var(--app-border); border-radius:5px; background:var(--app-surface); color:var(--app-foreground); box-shadow:0 8px 24px #0005; }
+.df-profile-heading { padding:8px; font-size:12px; font-weight:600; border-bottom:1px solid var(--app-border); margin-bottom:4px; }
+.df-profile-panel button { display:flex; align-items:center; gap:8px; width:100%; min-height:30px; padding:6px 8px; text-align:left; border-radius:3px; font-size:12px; }
+.df-profile-panel button:hover:not(:disabled) { background:var(--app-secondary); }

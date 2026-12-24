@@ -1,0 +1,72 @@
+import Settings from "../features/settings/Settings";
+import {loadPreferences,savePreferences} from "../features/settings/preferences";
+import ConnectionDialog from "../features/explorer/ConnectionDialog";
+import { loadConnections, saveConnections, type Connection } from "../features/explorer/connectionStore";
+import { ConfirmDialog } from "../components/ui";
+import BrandLogo from "../components/BrandLogo";
+import { Button } from "../components/ui";
+import { useEffect, useRef, useState } from "react";
+import { useTheme } from "../hooks/useTheme";
+import { CommandProvider } from "../commands/CommandContext";
+import CommandPalette from "../commands/CommandPalette";
+import { desktop, isDesktop } from "../services/desktop";
+import type { CommandHandlers } from "../commands/registry";
+import CommandError from "../commands/CommandError";
+import TitleBar from "./TitleBar";
+import MenuBar from "./MenuBar";
+import Toolbar from "./Toolbar";
+import WorkspaceLayout from "./WorkspaceLayout";
+import StatusBar from "./StatusBar";
+
+export default function MainLayout() {
+  const [items,setItems] = useState(loadConnections);
+  const [editor,setEditor] = useState<Connection | "new" | null>(null);
+  const [remove,setRemove] = useState<Connection | null>(null);
+  const [storageError,setStorageError] = useState("");
+  const persist = (next:Connection[]) => {saveConnections(next);setItems(next);};
+  const [preferences,setPreferences] = useState(loadPreferences);
+  const [sidebarVisible, setSidebarVisible] = useState(preferences.sidebar);
+  const { theme, setTheme, setPreview } = useTheme();
+  const [dialog, setDialog] = useState<"about" | "appearance" | "palette" | null>(null);
+  const [tabs,setTabs] = useState<{id:string;title:string;sql:string}[]>([]);
+  const [active,setActive] = useState("home");
+  const counter = useRef(0);
+  const newTab = () => { const n=++counter.current; const id=`query-${n}`;setTabs(t=>[...t,{id,title:`Query ${n}`,sql:""}]);setActive(id); };
+  const closeTab = (id:string) => { const tab=tabs.find(t=>t.id===id);if(tab?.sql.trim()&&!window.confirm(`Discard unsaved SQL in ${tab.title}?`))return;const next=tabs.filter(t=>t.id!==id);setTabs(next);if(active===id)setActive(next[next.length-1]?.id??"home"); };
+  const closeMany = (keep:string|null) => {if(tabs.some(t=>t.id!==keep&&t.sql.trim())&&!window.confirm("Discard unsaved SQL in the closing tabs?"))return;setTabs(t=>t.filter(x=>x.id===keep));setActive(keep??"home");};
+  const modal = useRef<HTMLDialogElement>(null);
+  const toggleSidebar = () => setSidebarVisible(value => !value);
+  useEffect(() => {
+    if (dialog && dialog !== "appearance" && !modal.current?.open) modal.current?.showModal();
+    if ((!dialog || dialog === "appearance") && modal.current?.open) modal.current.close();
+  }, [dialog]);
+  const handlers: CommandHandlers = {
+    'query.new': newTab,
+    ...(active!=="home" ? {'tab.close':()=>closeTab(active)} : {}),
+    ...(tabs.length ? {'tab.closeAll':()=>closeMany(null),'tab.closeOthers':()=>closeMany(active), 'tab.next':()=>{const ids=['home',...tabs.map(t=>t.id)];setActive(ids[(ids.indexOf(active)+1)%ids.length]);}} : {}),
+    'connection.new': () => setEditor('new'),
+    'view.sidebar': toggleSidebar,
+    'view.appearance': () => setDialog('appearance'),
+    'help.about': () => setDialog('about'),
+    'command.palette': () => setDialog('palette'),
+    ...(isDesktop ? {'window.minimize': desktop.minimize, 'window.maximize': desktop.toggleMaximize, 'window.exit': desktop.close} : {}),
+  };
+  return <CommandProvider handlers={handlers} modalOpen={dialog !== null || editor !== null || remove !== null}><div className={`app-shell flex h-full flex-col overflow-hidden bg-background text-foreground ${preferences.density === "comfortable" ? "df-comfortable" : ""}`} style={{fontSize:preferences.fontSize}}>
+    <TitleBar/>
+    <MenuBar theme={theme} setTheme={setTheme} sidebarVisible={sidebarVisible}/>
+    {preferences.toolbar && <Toolbar sidebarVisible={sidebarVisible}/>}
+    <WorkspaceLayout tabs={tabs} active={active} onActivate={setActive} onCloseTab={closeTab} onNewTab={newTab} onSql={(id,sql)=>setTabs(t=>t.map(x=>x.id===id?{...x,sql}:x))} sidebarVisible={sidebarVisible} items={items} onNew={()=>setEditor("new")} onEdit={setEditor} onRemove={setRemove}/>
+    {editor && <ConnectionDialog initial={editor === "new" ? undefined : editor} onClose={()=>setEditor(null)} onSave={item=>{persist(items.some(x=>x.id===item.id)?items.map(x=>x.id===item.id?item:x):[...items,item]);setEditor(null);}}/>}
+    {remove && <ConfirmDialog open title="Remove connection" danger message={`Remove ${remove.name} from saved connections? No database data will be deleted.`} onClose={()=>setRemove(null)} onConfirm={()=>{try{persist(items.filter(x=>x.id!==remove.id));setRemove(null);}catch(err){setStorageError(String(err));setRemove(null);}}}/>}
+    {storageError && <div role="alert" className="px-3 py-2">{storageError}<Button onClick={()=>setStorageError("")}>Dismiss</Button></div>}
+    <CommandError/>{preferences.statusBar && <StatusBar/>}
+    {dialog === "appearance" && <Settings theme={theme} preferences={preferences} onPreview={setPreview} onClose={()=>{setPreview(null);setDialog(null);}} onApply={(p,t)=>{savePreferences(p);setPreferences(p);setSidebarVisible(p.sidebar);setTheme(t);setPreview(null);}}/>}
+    <dialog ref={modal} className={`app-dialog${dialog === "palette" ? " palette-dialog" : ""}`} aria-label={dialog === "palette" ? "Command palette" : dialog === "appearance" ? "Appearance" : "About DataForge"} onCancel={event => { event.preventDefault(); setDialog(null); }}>
+      {dialog === "palette" ? <CommandPalette close={() => setDialog(null)}/> : <>
+        <div className="about-brand"><BrandLogo size={48}/><h2>DataForge</h2></div>
+        <p>Database Management Studio</p><p>Version 2.0.0 · Tauri 2</p><p>Developed by JDBD</p>
+      </>}
+      {dialog !== "palette" && <div className="dialog-actions"><Button variant="primary" onClick={() => setDialog(null)}>Close</Button></div>}
+    </dialog>
+  </div></CommandProvider>;
+}

@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "dataforge2",
-  "version": "0.1.0",
+  "productName": "DataForge",
+  "version": "2.0.0",
   "identifier": "com.jdbdaayan.dataforge2",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -12,9 +12,30 @@
   "app": {
     "windows": [
       {
-        "title": "dataforge2",
-        "width": 800,
-        "height": 600
+        "label": "splashscreen",
+        "title": "DataForge",
+        "url": "splashscreen.html",
+        "width": 480,
+        "height": 260,
+        "center": true,
+        "resizable": false,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "backgroundColor": "#080e1c"
+      },
+      {
+        "label": "main",
+        "title": "DataForge",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 1024,
+        "minHeight": 600,
+        "center": true,
+        "resizable": true,
+        "decorations": false,
+        "visible": false,
+        "backgroundColor": "#0f172a"
       }
     ],
     "security": {

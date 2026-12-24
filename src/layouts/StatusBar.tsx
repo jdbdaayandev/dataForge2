@@ -1,0 +1,1 @@
+export default function StatusBar(){return <footer className="status-bar"><span className="status-dot"/>Disconnected<span className="status-divider"/>Ready<span className="status-spacer"/>DataForge · v2.0.0</footer>}

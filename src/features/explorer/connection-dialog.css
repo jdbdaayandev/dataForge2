@@ -1,0 +1,13 @@
+.df-connection-form { display:flex; flex-direction:column; gap:16px; min-width:0; font-size:12px; }
+.df-connection-heading { display:flex; align-items:center; gap:10px; padding-bottom:12px; border-bottom:1px solid var(--app-border); }
+.df-connection-heading svg { color:var(--app-primary); flex:none; }
+.df-connection-heading strong,.df-connection-heading small { display:block; }
+.df-connection-heading small { color:var(--app-muted); margin-top:3px; }
+.df-connection-fields { display:grid; grid-template-columns:115px minmax(0,1fr); align-items:center; gap:10px; }
+.df-connection-fields input { width:100%; min-width:0; height:30px; box-sizing:border-box; }
+.df-connection-note,.df-connection-error { margin:0; line-height:1.5; overflow-wrap:anywhere; }
+.df-connection-note { color:var(--app-muted); }
+.df-connection-error { color:var(--app-danger); }
+.df-connection-actions { display:flex; justify-content:flex-end; gap:8px; padding-top:12px; border-top:1px solid var(--app-border); }
+.df-connection-actions button { min-width:76px; }
+@media(max-width:400px) { .df-connection-fields { grid-template-columns:minmax(0,1fr); gap:5px; } }

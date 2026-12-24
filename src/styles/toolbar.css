@@ -1,0 +1,24 @@
+.df-advanced-toolbar {position:relative;z-index:9;background:var(--app-surface);container-type:inline-size;overflow:visible}
+.df-advanced-toolbar .toolbar-groups {overflow:visible;gap:5px}
+.df-toolbar-group {position:relative;display:flex;align-items:center;gap:2px;padding:0 5px;border-right:1px solid var(--app-border);flex-shrink:0}
+.df-toolbar-actions {display:flex;align-items:center;gap:2px}
+.df-toolbar-trigger {display:grid;place-items:center;width:20px;height:32px;border-radius:4px;color:var(--app-muted)}
+.df-toolbar-trigger:hover,.df-toolbar-trigger[aria-expanded=true],.df-advanced-toolbar .toolbar-button:hover:not(:disabled) {background:var(--app-secondary);color:var(--app-foreground)}
+.df-toolbar-menu {position:absolute;top:100%;left:0;min-width:170px;padding:4px;border:1px solid var(--app-border);border-radius:5px;background:var(--app-surface);color:var(--app-foreground);box-shadow:0 8px 20px #0004;z-index:20}
+.df-toolbar-menu button {justify-content:flex-start;height:auto;display:flex;align-items:center;gap:8px;width:100%;padding:7px 9px;text-align:left;border-radius:3px;white-space:nowrap;font-size:12px}
+.df-toolbar-menu button:hover:not(:disabled) {background:var(--app-secondary)}
+/* Keep toolbar horizontal; scroll rather than wrapping at narrow widths. */
+.df-advanced-toolbar .toolbar-groups {overflow:visible; flex:1; min-width:0}
+.df-advanced-toolbar .toolbar-button {height:44px; min-width:58px; gap:4px; padding:0 6px}
+@container (max-width: 1200px) {
+ .df-toolbar-group {padding:0 2px}
+ .df-advanced-toolbar .toolbar-button {min-width:42px;padding:0 3px}
+ .df-advanced-toolbar .toolbar-button span {font-size:10px}
+ .df-advanced-toolbar .toolbar-accessories {gap:0;padding-left:3px}
+}
+@container (max-width: 1050px) {
+ .df-toolbar-group:has(.df-toolbar-trigger) .df-toolbar-actions {display:none}
+ .df-toolbar-trigger {width:42px;height:38px}
+}
+.df-advanced-toolbar .toolbar-accessories {flex-shrink:0;margin-left:auto}
+@container (max-width: 1250px) { .df-advanced-toolbar .toolbar-accessories .min-\[1200px\]\:inline {display:none} }

@@ -1,14 +1,22 @@
-// Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
+use tauri::{AppHandle, Manager};
+
 #[tauri::command]
-fn greet(name: &str) -> String {
-    format!("Hello, {}! You've been greeted from Rust!", name)
+async fn finish_startup(app: AppHandle) -> Result<(), String> {
+    let main = app.get_webview_window("main")
+        .ok_or_else(|| "Main window was not found".to_string())?;
+    main.show().map_err(|error| error.to_string())?;
+    if let Some(splash) = app.get_webview_window("splashscreen") {
+        splash.close().map_err(|error| error.to_string())?;
+    }
+    let _ = main.set_focus();
+    Ok(())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![greet])
+        .invoke_handler(tauri::generate_handler![finish_startup])
         .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .expect("Error while running DataForge 2");
 }
