@@ -1,3 +1,8 @@
+import { createContext, useContext } from "react";
+import type { ObjectIdentity } from "../workspace/useWorkspace";
+const CloseDatabaseContext = createContext<(connectionId:string,database:string)=>void>(()=>{});
+const NewQueryContext = createContext<(connectionId:string,database:string|null,sql?:string)=>void>(()=>{});
+const OpenObjectContext = createContext<(object:ObjectIdentity)=>void>(()=>{});
 import { database, type SchemaMetadata } from "../../services/database";
 import type { Session } from "./useConnectionSessions";
 import { useCallback,useEffect,useRef,useState, type ReactNode, type MouseEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
@@ -6,16 +11,16 @@ import { ChevronDown,ChevronRight,Database,Plus,Search,MoreHorizontal,Pencil,Tra
 import { Button } from '../../components/ui';
 import './explorer-polish.css';
 import type { Connection } from './connectionStore';
-export default function Explorer({selected,onSelect,items,onNew,onEdit,onRemove,sessions,onConnect,onDisconnect}:{selected:string;onSelect:(id:string)=>void;items:Connection[];onNew:()=>void;onEdit:(item:Connection)=>void;onRemove:(item:Connection)=>void;sessions:Record<string,Session>;onConnect:(item:Connection)=>void;onDisconnect:(item:Connection)=>void}) {
+export default function Explorer({selected,onSelect,items,onNew,onEdit,onRemove,sessions,onConnect,onDisconnect,onOpenObject,onNewContextQuery,onCloseDatabase}:{selected:string;onSelect:(id:string)=>void;items:Connection[];onNew:()=>void;onEdit:(item:Connection)=>void;onRemove:(item:Connection)=>void;sessions:Record<string,Session>;onConnect:(item:Connection)=>void;onDisconnect:(item:Connection)=>void;onOpenObject:(object:ObjectIdentity)=>void;onNewContextQuery:(connectionId:string,database:string|null,sql?:string)=>void;onCloseDatabase:(connectionId:string,database:string)=>void}) {
  const {notice:connectionNotice,copy:copyConnection}=useCopyNotice(); const [search,setSearch]=useState(''); const [expanded,setExpanded]=useState<string[]>([]); const [menu,setMenu]=useState<{item:Connection;x:number;y:number}|null>(null); const ref=useRef<HTMLDivElement>(null);
  useEffect(()=>{if(!menu)return;const close=(e:PointerEvent)=>{if(!ref.current?.contains(e.target as Node))setMenu(null);};const key=(e:KeyboardEvent)=>{if(e.key==='Escape')setMenu(null);};document.addEventListener('pointerdown',close);document.addEventListener('keydown',key);const resize=()=>setMenu(null);window.addEventListener('resize',resize);return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',key);window.removeEventListener('resize',resize);};},[menu]);
  const [refreshes,setRefreshes]=useState<Record<string,number>>({});
  const query=search.trim().toLowerCase();
  const filtered=items.filter(x=>!query||sessions[x.id]?.state==="connected"||`${x.name} ${x.host} ${x.username}`.toLowerCase().includes(query));
  const openMenu=(item:Connection,x:number,y:number)=>{onSelect(item.id);setMenu({item,x:Math.max(0,Math.min(x,window.innerWidth-204)),y:Math.max(0,Math.min(y,window.innerHeight-260))});};
- return <div className="explorer"><div className="explorer-heading"><h2>CONNECTIONS</h2><Button size="icon" variant="ghost" aria-label="New connection" onClick={onNew}><Plus/></Button></div><label className="explorer-search"><Search size={14}/><input aria-label="Search explorer" placeholder="Search explorer" value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button type="button" aria-label="Clear search" onClick={()=>setSearch('')}>×</button>}</label>
+ return <CloseDatabaseContext.Provider value={onCloseDatabase}><NewQueryContext.Provider value={onNewContextQuery}><OpenObjectContext.Provider value={onOpenObject}><div className="explorer"><div className="explorer-heading"><h2>CONNECTIONS</h2><Button size="icon" variant="ghost" aria-label="New connection" onClick={onNew}><Plus/></Button></div><label className="explorer-search"><Search size={14}/><input aria-label="Search explorer" placeholder="Search explorer" value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button type="button" aria-label="Clear search" onClick={()=>setSearch('')}>×</button>}</label>
  <div className="flex-1 min-h-0 overflow-auto px-1 py-2" aria-label="Saved connections">{filtered.length===0?<div className="explorer-empty"><Database size={28}/><span>{items.length?'No matching connections':'No connections'}</span></div>:filtered.map(item=>{const open=expanded.includes(item.id);const state=sessions[item.id]?.state??"disconnected";return <div key={item.id}><div className={`df-explorer-row ${selected===item.id?'is-selected':''}`} onContextMenu={e=>{e.preventDefault();openMenu(item,e.clientX,e.clientY);}}><button className="df-explorer-row-main" aria-expanded={open} onDoubleClick={()=>{setExpanded(old=>old.includes(item.id)?old:[...old,item.id]);if(state==="disconnected"||state==="unavailable")onConnect(item);}} onClick={()=>{onSelect(item.id);setExpanded(old=>open?old.filter(id=>id!==item.id):[...old,item.id]);}}>{open?<ChevronDown size={14}/>:<ChevronRight size={14}/>}<span className="df-explorer-db"><Database size={16}/><i data-state={state} aria-hidden="true"/></span><span className="truncate">{item.name}</span>{(state==="connecting"||state==="disconnecting")&&<Loader2 size={12} className="df-session-spinner"/>}</button><button aria-label={`Actions for ${item.name}`} className="df-explorer-more" onClick={e=>{const r=e.currentTarget.getBoundingClientRect();openMenu(item,r.left,r.bottom);}}><MoreHorizontal size={15}/></button></div>{state==="connected"?<LazySchemaList connectionId={item.id} active={open} query={`${item.name} ${item.host} ${item.username}`.toLowerCase().includes(query)?"":query} refresh={refreshes[item.id]??0}/>:open&&<div className="df-explorer-details"><div className="truncate">{item.host}:{item.port}</div><div>{state}{sessions[item.id]?.version?` · ${sessions[item.id].version}`:""}</div></div>}</div>;})}</div><div className="explorer-footer">{query?"Filtering loaded objects · ":""}{items.length} connection{items.length===1?'':'s'}</div>
- {connectionNotice&&<div className="df-schema-message" role="status">{connectionNotice}</div>}{menu&&<div ref={ref} className="df-explorer-context" style={{left:menu.x,top:menu.y}}><button className="df-explorer-context-item" disabled={sessions[menu.item.id]?.state==="connecting"||sessions[menu.item.id]?.state==="disconnecting"} onClick={()=>{if(sessions[menu.item.id]?.state==="connected")onDisconnect(menu.item);else onConnect(menu.item);setMenu(null);}}>{sessions[menu.item.id]?.state==="connected"?<Unplug size={14}/>:<Plug size={14}/>} {sessions[menu.item.id]?.state==="connected"?"Disconnect":sessions[menu.item.id]?.state==="unavailable"?"Reconnect":"Connect"}</button><button className="df-explorer-context-item" disabled={sessions[menu.item.id]?.state!=="connected"} onClick={()=>{const id=menu.item.id;setRefreshes(old=>({...old,[id]:(old[id]??0)+1}));setExpanded(old=>old.includes(id)?old:[...old,id]);setMenu(null);}}><RefreshCw size={14}/>Refresh databases</button><button className="df-explorer-context-item" onClick={()=>{const id=menu.item.id;setExpanded(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);setMenu(null);}}><Folder size={14}/>{expanded.includes(menu.item.id)?"Collapse connection":"Expand connection"}</button><button className="df-explorer-context-item" onClick={()=>{copyConnection(menu.item.name);setMenu(null);}}><Copy size={14}/>Copy connection name</button><button className="df-explorer-context-item" onClick={()=>{onEdit(menu.item);setMenu(null);}}><Pencil size={14}/>Edit connection</button><button className="df-explorer-context-item is-danger" onClick={()=>{onRemove(menu.item);setMenu(null);}}><Trash2 size={14}/>Remove connection</button></div>}</div>;
+ {connectionNotice&&<div className="df-schema-message" role="status">{connectionNotice}</div>}{menu&&<div ref={ref} className="df-explorer-context" style={{left:menu.x,top:menu.y}}><button className="df-explorer-context-item" disabled={sessions[menu.item.id]?.state==="connecting"||sessions[menu.item.id]?.state==="disconnecting"} onClick={()=>{if(sessions[menu.item.id]?.state==="connected")onDisconnect(menu.item);else onConnect(menu.item);setMenu(null);}}>{sessions[menu.item.id]?.state==="connected"?<Unplug size={14}/>:<Plug size={14}/>} {sessions[menu.item.id]?.state==="connected"?"Disconnect":sessions[menu.item.id]?.state==="unavailable"?"Reconnect":"Connect"}</button><button className="df-explorer-context-item" disabled={sessions[menu.item.id]?.state!=="connected"} onClick={()=>{const id=menu.item.id;setRefreshes(old=>({...old,[id]:(old[id]??0)+1}));setExpanded(old=>old.includes(id)?old:[...old,id]);setMenu(null);}}><RefreshCw size={14}/>Refresh databases</button><button className="df-explorer-context-item" onClick={()=>{onNewContextQuery(menu.item.id,null);setMenu(null);}}><Code2 size={14}/>New Query</button><button className="df-explorer-context-item" onClick={()=>{const id=menu.item.id;setExpanded(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);setMenu(null);}}><Folder size={14}/>{expanded.includes(menu.item.id)?"Collapse connection":"Expand connection"}</button><button className="df-explorer-context-item" onClick={()=>{copyConnection(menu.item.name);setMenu(null);}}><Copy size={14}/>Copy connection name</button><button className="df-explorer-context-item" onClick={()=>{onEdit(menu.item);setMenu(null);}}><Pencil size={14}/>Edit connection</button><button className="df-explorer-context-item is-danger" onClick={()=>{onRemove(menu.item);setMenu(null);}}><Trash2 size={14}/>Remove connection</button></div>}</div></OpenObjectContext.Provider></NewQueryContext.Provider></CloseDatabaseContext.Provider>;
 }
 
 
@@ -87,6 +92,8 @@ const objectFolders = ["Tables", "Views", "Procedures", "Functions", "Triggers",
 function SchemaNode({ schema, connectionId, query, selected, onSelect }: {
     schema: SchemaMetadata; connectionId: string; query:string; selected: boolean; onSelect: () => void;
 }) {
+    const newQuery = useContext(NewQueryContext);
+    const closeDatabaseTabs = useContext(CloseDatabaseContext);
     const [opened, setOpened] = useState(false);
     const [expanded, setExpanded] = useState(false);
     const [revision, setRevision] = useState(0);
@@ -96,10 +103,10 @@ function SchemaNode({ schema, connectionId, query, selected, onSelect }: {
     const rowRef = useRef<HTMLButtonElement>(null);
 
     const openDatabase = () => { setOpened(true); setExpanded(true); setMenu(null); };
-    const closeDatabase = () => { setOpened(false); setExpanded(false); setMenu(null); setNotice(""); };
+    const closeDatabase = () => { closeDatabaseTabs(connectionId, schema.name); setOpened(false); setExpanded(false); setMenu(null); setNotice(""); };
     const showMenu = (x: number, y: number) => {
         onSelect();
-        setMenu({ x: Math.max(0, Math.min(x, window.innerWidth - 204)), y: Math.max(0, Math.min(y, window.innerHeight - 170)) });
+        setMenu({ x: Math.max(0, Math.min(x, window.innerWidth - 204)), y: Math.max(0, Math.min(y, window.innerHeight - 210)) });
     };
     useEffect(() => {
         if (!menu) return;
@@ -139,6 +146,7 @@ function SchemaNode({ schema, connectionId, query, selected, onSelect }: {
             {menu && createPortal(<div ref={menuRef} className="df-explorer-context" style={{left:menu.x,top:menu.y}}>
                 <button className="df-explorer-context-item" disabled={opened} onClick={openDatabase}><FolderOpen size={14}/>Open Database</button>
                 <button className="df-explorer-context-item" disabled={!opened} onClick={closeDatabase}><FolderX size={14}/>Close Database</button>
+                <button className="df-explorer-context-item" onClick={()=>{openDatabase();newQuery(connectionId,schema.name);}}><Code2 size={14}/>New Query</button>
                 <div className="df-schema-menu-divider"/>
                 <button className="df-explorer-context-item" disabled={!opened} onClick={() => { setRevision(v => v + 1); setMenu(null); }}><RefreshCw size={14}/>Refresh</button>
                 <button className="df-explorer-context-item" onClick={() => { setMenu(null); navigator.clipboard.writeText(schema.name).then(() => setNotice("Database name copied.")).catch(() => setNotice("Unable to copy database name.")); }}><Copy size={14}/>Copy Database Name</button>
@@ -241,22 +249,28 @@ function ObjectList({ connectionId, schema, kind, query }: { connectionId: strin
         {loading ? <div className="df-schema-message" role="status"><Loader2 size={12} className="df-session-spinner"/> Loading {kind.toLowerCase()}…</div>
         : error ? <div className="df-schema-message" role="alert"><span>{error}</span><button type="button" className="df-schema-retry" onClick={() => setRevision(n => n + 1)}>Retry</button></div>
         : objects.length === 0 ? <div className="df-schema-message">No visible {kind.toLowerCase()}</div>
-        : !objects.some(name=>name.toLowerCase().includes(query)) ? <div className="df-schema-message">No matching {kind.toLowerCase()}</div> : objects.filter(name=>name.toLowerCase().includes(query)).map(name => <ObjectNode key={name} name={name} schema={schema} kind={kind}/>)}
+        : !objects.some(name=>name.toLowerCase().includes(query)) ? <div className="df-schema-message">No matching {kind.toLowerCase()}</div> : objects.filter(name=>name.toLowerCase().includes(query)).map(name => <ObjectNode key={name} connectionId={connectionId} name={name} schema={schema} kind={kind}/>)}
     </div>;
 }
 
-function ObjectNode({name,schema,kind}:{name:string;schema:string;kind:typeof objectFolders[number]}) {
+function ObjectNode({name,schema,kind,connectionId}:{connectionId:string;name:string;schema:string;kind:typeof objectFolders[number]}) {
     const menu=useNodeMenu();
     const {notice,copy}=useCopyNotice();
+    const openObject=useContext(OpenObjectContext);
+    const newQuery=useContext(NewQueryContext);
+    const open=()=>openObject({connectionId,database:schema,objectKind:kind,name});
     const qualified=quoteIdentifier(schema)+"."+quoteIdentifier(name);
     const actions:MenuAction[]=[
+        {label:"Open Object",icon:<FolderOpen size={14}/>,run:open},
         {label:"Copy name",icon:<Copy size={14}/>,run:()=>copy(name)},
         {label:"Copy qualified name",icon:<Copy size={14}/>,run:()=>copy(qualified)}
     ];
     if(kind==="Tables" || kind==="Views") actions.push({label:"Copy SELECT statement",icon:<Code2 size={14}/>,run:()=>copy(`SELECT * FROM ${qualified} LIMIT 100;`)});
+    if(kind==="Tables" || kind==="Views") actions.push({label:"New SELECT Query",icon:<Code2 size={14}/>,run:()=>newQuery(connectionId,schema,`SELECT * FROM ${qualified} LIMIT 100;`)});
     const ddlKind={Tables:"TABLE",Views:"VIEW",Procedures:"PROCEDURE",Functions:"FUNCTION",Triggers:"TRIGGER",Events:"EVENT"}[kind];
     actions.push({label:"Copy SHOW CREATE SQL",icon:<Code2 size={14}/>,run:()=>copy(`SHOW CREATE ${ddlKind} ${qualified};`)});
-    return <div><button type="button" className="df-table-node df-object-action-node" title={name} onContextMenu={menu.show} onKeyDown={menu.key}>{kind === "Tables" ? <Table2 size={13}/> : kind === "Views" ? <Eye size={13} className="df-view-icon"/> : kind === "Procedures" ? <Code2 size={13} className="df-procedure-icon"/> : kind === "Functions" ? <FunctionSquare size={13} className="df-function-icon"/> : kind === "Triggers" ? <Zap size={13} className="df-trigger-icon"/> : <CalendarClock size={13} className="df-event-icon"/>}<span className="truncate">{name}</span></button>
+    actions.push({label:"New SHOW CREATE Query",icon:<Code2 size={14}/>,run:()=>newQuery(connectionId,schema,`SHOW CREATE ${ddlKind} ${qualified};`)});
+    return <div><button type="button" className="df-table-node df-object-action-node" title={name} onDoubleClick={open} onContextMenu={menu.show} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();open();}else menu.key(e);}}>{kind === "Tables" ? <Table2 size={13}/> : kind === "Views" ? <Eye size={13} className="df-view-icon"/> : kind === "Procedures" ? <Code2 size={13} className="df-procedure-icon"/> : kind === "Functions" ? <FunctionSquare size={13} className="df-function-icon"/> : kind === "Triggers" ? <Zap size={13} className="df-trigger-icon"/> : <CalendarClock size={13} className="df-event-icon"/>}<span className="truncate">{name}</span></button>
         {menu.position && <NodeMenu position={menu.position} actions={actions} close={menu.close}/>}
         {notice && <div className="df-schema-message" role="status">{notice}</div>}
     </div>;

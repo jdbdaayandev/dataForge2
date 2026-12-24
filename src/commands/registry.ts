@@ -1,10 +1,12 @@
 export const commandDefinitions = [
-  { id: 'connection.new', label: 'New Connection' },
-  { id: 'query.new', label: 'New Query' },
-  { id: 'tab.close', label: 'Close Tab' },
+  { id: 'connection.new', label: 'New Connection', shortcut: 'Ctrl+Shift+N' },
+  { id: 'query.new', label: 'New Query', shortcut: 'Ctrl+T' },
+  { id: 'tab.close', label: 'Close Tab', shortcut: 'Ctrl+W' },
   { id: 'tab.closeOthers', label: 'Close Other Tabs' },
-  { id: 'tab.closeAll', label: 'Close All Tabs' },
-  { id: 'tab.next', label: 'Next Tab' },
+  { id: 'tab.closeAll', label: 'Close All Tabs', shortcut: 'Ctrl+Shift+W' },
+  { id: 'tab.next', label: 'Next Tab', shortcut: 'Ctrl+Tab' },
+  { id: 'tab.previous', label: 'Previous Tab', shortcut: 'Ctrl+Shift+Tab' },
+  { id: 'tab.home', label: 'Home Tab', shortcut: 'Ctrl+Shift+H' },
   { id: 'model.new', label: 'Model' },
   { id: 'data.import', label: 'Import' },
   { id: 'data.export', label: 'Export' },
@@ -27,5 +29,7 @@ export type CommandHandler = () => void | Promise<void>;
 export type CommandHandlers = Partial<Record<CommandId, CommandHandler>>;
 export const commands: readonly CommandDefinition[] = commandDefinitions;
 export function matchesShortcut(event: Pick<KeyboardEvent,'key'|'ctrlKey'|'metaKey'|'altKey'|'shiftKey'>, shortcut: string) {
-  return (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === shortcut.slice(5).toLowerCase();
+  const parts = shortcut.toLowerCase().split('+');
+  const key = parts.pop();
+  return (event.ctrlKey || event.metaKey) === parts.includes('ctrl') && event.altKey === parts.includes('alt') && event.shiftKey === parts.includes('shift') && event.key.toLowerCase() === key;
 }

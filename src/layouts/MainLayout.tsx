@@ -1,3 +1,4 @@
+import { useWorkspace } from "../features/workspace/useWorkspace";
 import { useConnectionSessions } from "../features/explorer/useConnectionSessions";
 import { Dialog, Input } from "../components/ui";
 import { databaseCredentials } from "../services/database";
@@ -33,13 +34,12 @@ export default function MainLayout() {
   const sidebarVisible = preferences.sidebar;
   const { theme, setTheme, setPreview } = useTheme();
   const [dialog, setDialog] = useState<"about" | "appearance" | "palette" | null>(null);
-  const [tabs,setTabs] = useState<{id:string;title:string;sql:string}[]>([]);
-  const [active,setActive] = useState("home");
+  const workspace = useWorkspace(items.map(item => item.id));
+  const { tabs, active, activate: setActive, closeTab, closeMany } = workspace;
   const [selectedConnectionId,setSelectedConnectionId] = useState("");
-  const counter = useRef(0);
-  const newTab = () => { const n=++counter.current; const id=`query-${n}`;setTabs(t=>[...t,{id,title:`Query ${n}`,sql:""}]);setActive(id); };
-  const closeTab = (id:string) => { const tab=tabs.find(t=>t.id===id);if(tab?.sql.trim()&&!window.confirm(`Discard unsaved SQL in ${tab.title}?`))return;const next=tabs.filter(t=>t.id!==id);setTabs(next);if(active===id)setActive(next[next.length-1]?.id??"home"); };
-  const closeMany = (keep:string|null) => {if(tabs.some(t=>t.id!==keep&&t.sql.trim())&&!window.confirm("Discard unsaved SQL in the closing tabs?"))return;setTabs(t=>t.filter(x=>x.id===keep));setActive(keep??"home");};
+  const newTab = () => { const current = tabs.find(t => t.id === active); workspace.newQuery(current ? current.connectionId : selectedConnectionId || null, current?.database ?? null); };
+  const activeQuery = tabs.find(t => t.id === active);
+  const statusConnectionId = activeQuery ? activeQuery.connectionId : selectedConnectionId;
   const modal = useRef<HTMLDialogElement>(null);
   const toggleSidebar = () => { const next = {...preferences, sidebar: !preferences.sidebar}; savePreferences(next); setPreferences(next); };
   useEffect(() => {
@@ -49,7 +49,7 @@ export default function MainLayout() {
   const handlers: CommandHandlers = {
     'query.new': newTab,
     ...(active!=="home" ? {'tab.close':()=>closeTab(active)} : {}),
-    ...(tabs.length ? {'tab.closeAll':()=>closeMany(null),'tab.closeOthers':()=>closeMany(active), 'tab.next':()=>{const ids=['home',...tabs.map(t=>t.id)];setActive(ids[(ids.indexOf(active)+1)%ids.length]);}} : {}),
+    ...(tabs.length ? {'tab.closeAll':()=>closeMany(null),'tab.closeOthers':()=>closeMany(active), 'tab.next':workspace.nextTab, 'tab.previous':workspace.previousTab, 'tab.home':()=>setActive('home')} : {}),
     'connection.new': () => setEditor('new'),
     'view.sidebar': toggleSidebar,
     'view.appearance': () => setDialog('appearance'),
@@ -61,13 +61,14 @@ export default function MainLayout() {
     <TitleBar/>
     <MenuBar theme={theme} setTheme={setTheme} sidebarVisible={sidebarVisible}/>
     {preferences.toolbar && <Toolbar sidebarVisible={sidebarVisible}/>}
-    <WorkspaceLayout preferences={preferences} selectedConnectionId={selectedConnectionId} onSelectConnection={setSelectedConnectionId} tabs={tabs} active={active} onActivate={setActive} onCloseTab={closeTab} onNewTab={newTab} onSql={(id,sql)=>setTabs(t=>t.map(x=>x.id===id?{...x,sql}:x))} sidebarVisible={sidebarVisible} items={items} onNew={()=>setEditor("new")} sessions={session.sessions} onConnect={item=>void session.connect(item)} onDisconnect={item=>void session.disconnect(item.id).catch(e=>session.setError(String(e)))} onEdit={item=>{void session.disconnect(item.id).then(()=>setEditor(item)).catch(e=>session.setError(String(e)));}} onRemove={setRemove}/>
+    <WorkspaceLayout preferences={preferences} selectedConnectionId={selectedConnectionId} onSelectConnection={setSelectedConnectionId} tabs={tabs} active={active} onActivate={setActive} onCloseTab={closeTab} onCloseMany={closeMany} onNewTab={newTab} onOpenObject={workspace.openObject} onCloseDatabase={workspace.closeDatabaseObjects} onNewContextQuery={workspace.newQuery} onSql={workspace.updateSql} onDatabase={workspace.updateDatabase} onReorder={workspace.reorderTab} sidebarVisible={sidebarVisible} items={items} onNew={()=>setEditor("new")} sessions={session.sessions} onConnect={item=>void session.connect(item)} onDisconnect={item=>void session.disconnect(item.id).catch(e=>session.setError(String(e)))} onEdit={item=>{void session.disconnect(item.id).then(()=>setEditor(item)).catch(e=>session.setError(String(e)));}} onRemove={setRemove}/>
     {editor && <ConnectionDialog initial={editor === "new" ? undefined : editor} onClose={()=>setEditor(null)} onSave={item=>{persist(items.some(x=>x.id===item.id)?items.map(x=>x.id===item.id?item:x):[...items,item]);setEditor(null);}}/>}
-    {remove && <ConfirmDialog open title="Remove connection" danger message={`Remove ${remove.name} from saved connections? No database data will be deleted.`} busy={removing} onClose={()=>setRemove(null)} onConfirm={()=>{if(removing)return;setRemoving(true);void (async()=>{try{await session.disconnect(remove.id);await databaseCredentials.remove(remove.id);persist(items.filter(x=>x.id!==remove.id));if(selectedConnectionId===remove.id)setSelectedConnectionId("");setRemove(null);}catch{setStorageError("Unable to remove connection. Its saved password may already have been deleted.");setRemove(null);}finally{setRemoving(false);}})();}}/>}
+    {remove && <ConfirmDialog open title="Remove connection" danger message={`Remove ${remove.name} from saved connections? No database data will be deleted. ${tabs.filter(t=>t.connectionId===remove.id).length} associated workspace tab(s) will close, including any unsaved SQL drafts.`} busy={removing} onClose={()=>setRemove(null)} onConfirm={()=>{if(removing)return;setRemoving(true);void (async()=>{try{await session.disconnect(remove.id);await databaseCredentials.remove(remove.id);persist(items.filter(x=>x.id!==remove.id));workspace.removeConnectionTabs(remove.id);if(selectedConnectionId===remove.id)setSelectedConnectionId("");setRemove(null);}catch{setStorageError("Unable to remove connection. Its saved password may already have been deleted.");setRemove(null);}finally{setRemoving(false);}})();}}/>}
     {session.prompt && <Dialog open title={`Connect to ${session.prompt.name}`} onClose={session.cancelPrompt}><form onSubmit={e=>{e.preventDefault();session.submitPrompt();}}><label htmlFor="df-session-password">Password (leave empty if none)</label><Input id="df-session-password" type="password" autoFocus autoComplete="off" value={session.password} onChange={e=>session.setPassword(e.target.value)}/><div className="dialog-actions"><Button type="button" onClick={session.cancelPrompt}>Cancel</Button><Button type="submit" variant="primary">Connect</Button></div></form></Dialog>}
     {session.error && <div role="alert" className="px-3 py-2">{session.error}<Button onClick={()=>session.setError("")}>Dismiss</Button></div>}
     {storageError && <div role="alert" className="px-3 py-2">{storageError}<Button onClick={()=>setStorageError("")}>Dismiss</Button></div>}
-    <CommandError/>{preferences.statusBar && <StatusBar session={session.sessions[selectedConnectionId]} connection={items.find(x=>x.id===selectedConnectionId)} activeTab={tabs.find(x=>x.id===active)} tabCount={tabs.length} connectionCount={items.length}/>}
+    {workspace.persistenceError && <div role="alert" className="px-3 py-2">{workspace.persistenceError}</div>}
+    <CommandError/>{preferences.statusBar && <StatusBar session={session.sessions[statusConnectionId ?? ""]} connection={items.find(x=>x.id===statusConnectionId)} activeTab={tabs.find(x=>x.id===active)} tabCount={tabs.length} connectionCount={items.length}/>}
     {dialog === "appearance" && <Settings theme={theme} preferences={preferences} onPreview={setPreview} onClose={()=>{setPreview(null);setDialog(null);}} onApply={(p,t)=>{const previous = localStorage.getItem(STORAGE_KEY); persistTheme(t); try { savePreferences(p); } catch (error) { if (previous === null) localStorage.removeItem(STORAGE_KEY); else localStorage.setItem(STORAGE_KEY, previous); throw error; } setPreferences(p);setTheme(t);setPreview(null);}}/>}
     <dialog ref={modal} className={`app-dialog${dialog === "palette" ? " palette-dialog" : ""}`} aria-label={dialog === "palette" ? "Command palette" : dialog === "appearance" ? "Appearance" : "About DataForge"} onCancel={event => { event.preventDefault(); setDialog(null); }}>
       {dialog === "palette" ? <CommandPalette close={() => setDialog(null)}/> : <>

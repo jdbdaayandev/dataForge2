@@ -8,7 +8,7 @@ import './status-bar.css';
 type Props = {
   connection?: Connection;
   session?: Session;
-  activeTab?: { title: string; sql: string };
+  activeTab?: { title: string; sql?: string };
   tabCount: number;
   connectionCount: number;
 };
@@ -29,9 +29,9 @@ export default function StatusBar({connection, session, activeTab, tabCount, con
       <span className="df-status-truncate">{message}</span>
     </span>
     <span className="status-divider"/>
-    <span className="df-status-item" title={activeTab?.title ?? 'Home'}>{activeTab ? <FileCode size={12}/> : <Home size={12}/>}<span className="df-status-truncate">{activeTab?.title ?? 'Home'}{activeTab?.sql.trim() ? ' · Draft' : ''}</span></span>
+    <span className="df-status-item" title={activeTab?.title ?? 'Home'}>{activeTab ? <FileCode size={12}/> : <Home size={12}/>}<span className="df-status-truncate">{activeTab?.title ?? 'Home'}{activeTab?.sql?.trim() ? ' · Draft' : ''}</span></span>
     <span className="status-spacer"/>
-    <span className="df-status-count">{connectionCount} saved · {tabCount} query {tabCount === 1 ? 'tab' : 'tabs'}</span>
+    <span className="df-status-count">{connectionCount} saved · {tabCount} workspace {tabCount === 1 ? 'tab' : 'tabs'}</span>
     <span className="status-divider"/>
     <span className="df-status-version">v2.0.0</span>
   </footer>;

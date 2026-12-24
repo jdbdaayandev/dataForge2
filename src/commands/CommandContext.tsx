@@ -25,9 +25,10 @@ export function CommandProvider({handlers, modalOpen, children}: {handlers: Comm
     const keydown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat || event.isComposing || modalOpen) return;
       const target = event.target;
-      if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select, [role="textbox"]'))) return;
+      const editing = target instanceof HTMLElement && (target.isContentEditable || !!target.closest('input, textarea, select, [role="textbox"]'));
       const command = commands.find(item => item.shortcut && matchesShortcut(event, item.shortcut));
-      if (command && handlers[command.id]) { event.preventDefault(); void execute(command.id); }
+      if (editing && command && !['query.new', 'tab.close', 'tab.closeAll', 'tab.next', 'tab.previous', 'tab.home'].includes(command.id)) return;
+      if (command && handlers[command.id] && !lock.current) { event.preventDefault(); void execute(command.id); }
     };
     window.addEventListener('keydown', keydown);
     return () => window.removeEventListener('keydown', keydown);
