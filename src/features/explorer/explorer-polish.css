@@ -75,3 +75,36 @@
 .df-object-action-node { width:100%; text-align:left; border-radius:3px; }
 .df-object-action-node:focus-visible,.df-explorer-context-item:focus-visible { outline:1px solid var(--app-primary); outline-offset:-1px; }
 .df-explorer-context { max-height:calc(100vh - 8px); overflow:auto; }
+
+/* Keep the explorer bounded to the workspace, not the expanded tree. */
+.app-shell .workspace-layout > .sidebar-slot {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
+}
+.app-shell .sidebar-slot > .explorer {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    height: auto;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+}
+.app-shell .explorer > .explorer-heading,
+.app-shell .explorer > .explorer-search,
+.app-shell .explorer > .explorer-footer {
+    flex-shrink: 0;
+}
+.app-shell .explorer > [aria-label="Saved connections"] {
+    flex: 1 1 0%;
+    min-height: 0;
+    min-width: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}

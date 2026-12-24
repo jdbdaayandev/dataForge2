@@ -7,7 +7,7 @@ import {loadPreferences,savePreferences} from "../features/settings/preferences"
 import ConnectionDialog from "../features/explorer/ConnectionDialog";
 import { loadConnections, saveConnections, type Connection } from "../features/explorer/connectionStore";
 import { ConfirmDialog } from "../components/ui";
-import BrandLogo from "../components/BrandLogo";
+import AboutDataForge from "../components/AboutDataForge";
 import { Button } from "../components/ui";
 import { useEffect, useRef, useState } from "react";
 import { useTheme, persistTheme, STORAGE_KEY } from "../hooks/useTheme";
@@ -35,6 +35,10 @@ export default function MainLayout() {
   const { theme, setTheme, setPreview } = useTheme();
   const [dialog, setDialog] = useState<"about" | "appearance" | "palette" | null>(null);
   const workspace = useWorkspace(items.map(item => item.id));
+  useEffect(() => {
+    const offline = Object.entries(session.sessions).filter(([,s]) => s.state === 'disconnected' || s.state === 'unavailable').map(([id]) => id);
+    if (offline.length) workspace.closeOfflineTabs(offline);
+  }, [session.sessions]);
   const { tabs, active, activate: setActive, closeTab, closeMany } = workspace;
   const [selectedConnectionId,setSelectedConnectionId] = useState("");
   const newTab = () => { const current = tabs.find(t => t.id === active); workspace.newQuery(current ? current.connectionId : selectedConnectionId || null, current?.database ?? null); };
@@ -70,10 +74,9 @@ export default function MainLayout() {
     {workspace.persistenceError && <div role="alert" className="px-3 py-2">{workspace.persistenceError}</div>}
     <CommandError/>{preferences.statusBar && <StatusBar session={session.sessions[statusConnectionId ?? ""]} connection={items.find(x=>x.id===statusConnectionId)} activeTab={tabs.find(x=>x.id===active)} tabCount={tabs.length} connectionCount={items.length}/>}
     {dialog === "appearance" && <Settings theme={theme} preferences={preferences} onPreview={setPreview} onClose={()=>{setPreview(null);setDialog(null);}} onApply={(p,t)=>{const previous = localStorage.getItem(STORAGE_KEY); persistTheme(t); try { savePreferences(p); } catch (error) { if (previous === null) localStorage.removeItem(STORAGE_KEY); else localStorage.setItem(STORAGE_KEY, previous); throw error; } setPreferences(p);setTheme(t);setPreview(null);}}/>}
-    <dialog ref={modal} className={`app-dialog${dialog === "palette" ? " palette-dialog" : ""}`} aria-label={dialog === "palette" ? "Command palette" : dialog === "appearance" ? "Appearance" : "About DataForge"} onCancel={event => { event.preventDefault(); setDialog(null); }}>
+    <dialog ref={modal} className={`app-dialog${dialog === "palette" ? " palette-dialog" : dialog === "about" ? " df-about-dialog" : ""}`} aria-label={dialog === "palette" ? "Command palette" : dialog === "appearance" ? "Appearance" : "About DataForge"} onCancel={event => { event.preventDefault(); setDialog(null); }}>
       {dialog === "palette" ? <CommandPalette close={() => setDialog(null)}/> : <>
-        <div className="about-brand"><BrandLogo size={48}/><h2>DataForge</h2></div>
-        <p>Database Management Studio</p><p>Version 2.0.0 · Tauri 2</p><p>Developed by JDBD</p>
+        <AboutDataForge/>
       </>}
       {dialog !== "palette" && <div className="dialog-actions"><Button variant="primary" onClick={() => setDialog(null)}>Close</Button></div>}
     </dialog>

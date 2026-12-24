@@ -1,3 +1,4 @@
+import { Button } from '../../components/ui';
 import { useEffect, useId, useState } from 'react';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import type { Run } from './QueryExecutionWorkspace';
@@ -21,7 +22,7 @@ export default function QueryResultPanel({ state, maximized, onToggleMaximize, o
                 if (next < 0) return;
                 e.preventDefault(); e.stopPropagation(); setActive(tabs[next]); document.getElementById(`${id}-${next}`)?.focus();
             }}>{tab}</button>)}
-            <button type="button" className="df-result-maximize" role="button" aria-label={maximized?"Restore editor":"Maximize results"} title={maximized?"Restore editor":"Maximize results"} onClick={onToggleMaximize}>{maximized?<Minimize2 size={13}/>:<Maximize2 size={13}/>}</button>
+            <Button size="compact" variant="outline" type="button" className="df-result-maximize" role="button" aria-label={maximized?"Restore editor":"Maximize results"} title={maximized?"Restore editor":"Maximize results"} onClick={onToggleMaximize}>{maximized?<Minimize2 size={13}/>:<Maximize2 size={13}/>}</Button>
         </div>
         <div className="df-result-body" id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tabs.indexOf(active)}`}>
             <div className="df-result-grid-pane" hidden={active !== 'Result'}>
@@ -29,7 +30,7 @@ export default function QueryResultPanel({ state, maximized, onToggleMaximize, o
             </div>
             {active === 'Messages' && <div className="df-result-details">
                 <div role={state.status === 'error' ? 'alert' : 'status'} className={state.status === 'error' ? 'df-message-error' : ''}>{message}</div>
-                {state.status === 'error' && state.diagnostic && <><dl><dt>Error code</dt><dd>{state.diagnostic.number ?? '—'}</dd><dt>SQLSTATE</dt><dd>{state.diagnostic.sqlState ?? '—'}</dd><dt>Statement line</dt><dd>{state.diagnostic.line ?? '—'}</dd></dl>{state.diagnostic.hint && <p>{state.diagnostic.hint}</p>}<button type="button" onClick={() => { void navigator.clipboard.writeText([state.diagnostic?.number, state.diagnostic?.sqlState, message].filter(v=>v!==undefined).join(' · ')).catch(()=>{}); }}>Copy error details</button></>}
+                {state.status === 'error' && state.diagnostic && <><dl><dt>Error code</dt><dd>{state.diagnostic.number ?? '—'}</dd><dt>SQLSTATE</dt><dd>{state.diagnostic.sqlState ?? '—'}</dd><dt>Statement line</dt><dd>{state.diagnostic.line ?? '—'}</dd></dl>{state.diagnostic.hint && <p>{state.diagnostic.hint}</p>}<Button size="compact" variant="outline" type="button" onClick={() => { void navigator.clipboard.writeText([state.diagnostic?.number, state.diagnostic?.sqlState, message].filter(v=>v!==undefined).join(' · ')).catch(()=>{}); }}>Copy error details</Button></>}
                 {result?.truncated && <p>Result truncated by backend limits. Additional rows may exist.</p>}
                 {result && <p>Affected rows: {result.affectedRows} · Last insert ID: {result.lastInsertId}</p>}
             </div>}

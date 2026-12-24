@@ -3,3 +3,20 @@
 
 .df-tab-group{position:relative}.df-tab-group[data-dragging=true]{opacity:.5}.df-tab-group[data-drop=before]::before,.df-tab-group[data-drop=after]::after{content:"";position:absolute;top:0;bottom:0;width:2px;background:var(--app-primary);z-index:2;pointer-events:none}.df-tab-group[data-drop=before]::before{left:0}.df-tab-group[data-drop=after]::after{right:0}.df-tab[draggable=true]{cursor:grab}.df-tab[draggable=true]:active{cursor:grabbing}
 .df-tab-group .df-tab{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}.df-tab-group[data-dragging=true] .df-tab{cursor:grabbing}.df-query-header{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.df-query-database{display:inline-flex;align-items:center;gap:6px;margin-left:auto;font-size:11px}.df-query-database select,.df-query-database button{background:var(--app-background);color:var(--app-foreground);border:1px solid var(--app-border);border-radius:4px;padding:4px 6px;max-width:220px}.df-query-database button:disabled,.df-query-database select:disabled{opacity:.5}
+
+/* Share one fixed-size slot between the dirty indicator and close icon. */
+.df-tab-group .df-tab-close{position:relative}
+.df-tab-group .df-tab-close > *{grid-area:1/1}
+.df-tab-close[data-dirty=true] .df-tab-close-icon{visibility:hidden}
+.df-tab-group:hover .df-tab-close[data-dirty=true] .df-tab-close-icon,.df-tab-close[data-dirty=true]:focus-visible .df-tab-close-icon{visibility:visible}
+.df-tab-group:hover .df-tab-close[data-dirty=true] .df-tab-dirty,.df-tab-close[data-dirty=true]:focus-visible .df-tab-dirty{visibility:hidden}
+
+/* Compact close slot: sibling buttons avoid invalid nested buttons. */
+.df-tabbar-shell .df-tab-group{align-items:center;padding-right:5px;gap:0}
+.df-tabbar-shell .df-tab-group .df-tab{align-self:stretch;padding:0 4px 0 7px;gap:4px}
+.df-tabbar-shell .df-tab-group .df-tab-close{box-sizing:border-box;width:12px;height:12px;min-width:0;min-height:0;padding:0;margin:0;border:0;border-radius:0;background:transparent;cursor:pointer;line-height:1}
+.df-tabbar-shell .df-tab-group .df-tab-close:hover{background:transparent;color:var(--app-primary)}
+.df-tabbar-shell .df-tab-group .df-tab-close-icon{width:12px;height:12px;pointer-events:none}
+.df-tabbar-shell .df-tab-group .df-tab-dirty{pointer-events:none}
+.df-tabbar-shell .df-tab-group .df-tab-close:focus-visible{outline:1px solid var(--app-primary);outline-offset:1px}
+.df-tabbar-shell .df-tab-group[data-active=true]{box-shadow:inset 0 2px var(--app-primary)}

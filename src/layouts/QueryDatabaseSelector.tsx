@@ -1,13 +1,12 @@
-import { useEffect, useState, useId } from 'react';
+import { useEffect, useState } from 'react';
 import { database, type SchemaMetadata } from '../services/database';
 
-import { ConnectionSelect } from '../features/explorer/ConnectionControls';
+import { Select, Button } from '../components/ui';
 import '../features/explorer/connection-dialog.css';
 import './query-database.css';
 
 type Props = { connectionId:string|null; connected:boolean; value:string|null; onChange:(value:string|null)=>void };
 export default function QueryDatabaseSelector({connectionId,connected,value,onChange}:Props) {
-  const id = useId();
   const [schemas,setSchemas]=useState<SchemaMetadata[]>([]);
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState('');
@@ -26,9 +25,9 @@ export default function QueryDatabaseSelector({connectionId,connected,value,onCh
     ...schemas.map(s=>({value:s.name,label:s.name})),
   ];
   return <div className="df-query-database">
-    <label htmlFor={id}>Database</label>
-    <ConnectionSelect<string> id={id} label="Query database" value={value??''} options={options} disabled={!connected||loading||!!error} onChange={next=>onChange(next||null)}/>
-    <button type="button" className="df-query-refresh" disabled={!connected||loading} onClick={()=>setRevision(n=>n+1)}>{loading?'Loading…':error?'Retry':'Refresh'}</button>
+    <span>Database</span>
+    <Select size="compact" label="Query database" value={value??''} options={options} disabled={!connected||loading||!!error} onChange={next=>onChange(next||null)}/>
+    <Button size="compact" variant="outline" type="button" className="df-query-refresh" disabled={!connected||loading} onClick={()=>setRevision(n=>n+1)}>{loading?'Loading…':error?'Retry':'Refresh'}</Button>
     {error&&<span role="alert">{error}</span>}
   </div>;
 }

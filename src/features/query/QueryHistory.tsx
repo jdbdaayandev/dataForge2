@@ -1,3 +1,4 @@
+import { Button, Input } from '../../components/ui';
 import { useEffect, useState } from 'react';
 import { readHistory, saveHistory } from './query-history';
 export default function QueryHistory({ connectionId, onClose, onRestore }: { connectionId: string | null; onClose: () => void; onRestore: (sql: string) => void }) {
@@ -11,10 +12,10 @@ export default function QueryHistory({ connectionId, onClose, onRestore }: { con
         try { saveHistory(next); setEntries(next); setError(''); } catch { setError('Unable to update history.'); }
     }
     return <section className="df-query-history" aria-label="Query history">
-        <header><strong>Query history · Current connection</strong><button onClick={onClose}>Close</button></header>
-        <div className="df-history-actions"><input aria-label="Search history" placeholder="Search SQL or database…" value={search} onChange={e => setSearch(e.target.value)}/><button onClick={() => { if (window.confirm('Clear history for this connection?')) remove(); }}>Clear history</button></div>
+        <header><strong>Query history · Current connection</strong><Button size="compact" variant="outline" onClick={onClose}>Close</Button></header>
+        <div className="df-history-actions"><Input size="compact" aria-label="Search history" placeholder="Search SQL or database…" value={search} onChange={e => setSearch(e.target.value)}/><Button size="compact" variant="outline" onClick={() => { if (window.confirm('Clear history for this connection?')) remove(); }}>Clear history</Button></div>
         {error && <p role="alert">{error}</p>}
-        <div className="df-history-list">{visible.length === 0 && <p>No matching queries.</p>}{visible.map(e => <article key={e.id}><small>{new Date(e.at).toLocaleString()} · {e.database ?? 'No database'}</small><pre>{e.sql}</pre><div><button onClick={() => onRestore(e.sql)}>Load into editor</button><button onClick={() => remove(e.id)}>Delete</button></div></article>)}</div>
+        <div className="df-history-list">{visible.length === 0 && <p>No matching queries.</p>}{visible.map(e => <article key={e.id}><small>{new Date(e.at).toLocaleString()} · {e.database ?? 'No database'}</small><pre>{e.sql}</pre><div><Button size="compact" variant="outline" onClick={() => onRestore(e.sql)}>Load into editor</Button><Button size="compact" variant="outline" onClick={() => remove(e.id)}>Delete</Button></div></article>)}</div>
         <small>History is stored locally in plain text. Loading SQL does not execute it.</small>
     </section>;
 }

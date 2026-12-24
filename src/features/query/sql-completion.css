@@ -4,3 +4,5 @@
 .df-query-timeout .df-connection-options { top:calc(100% + 3px); bottom:auto; z-index:100; min-width:76px; font-size:11px; }
 .df-query-timeout .df-connection-option { padding:5px 7px; }
 .df-query-timeout span { margin-left:0; }
+
+.df-query-timeout .df-compact-select{width:66px;}

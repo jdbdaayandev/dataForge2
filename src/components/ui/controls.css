@@ -24,3 +24,19 @@
 .df-theme-picker button:hover {background:var(--app-secondary);}
 .df-theme-picker button[aria-pressed=true] {border-color:var(--app-primary);background:var(--app-selection);color:var(--app-selection-text);}
 .df-theme-picker button svg:last-child {margin-left:auto;flex-shrink:0;}
+
+/* Compact workspace variants */
+.df-input[data-size=compact], .df-button[data-size=compact], .df-compact-select {box-sizing:border-box;height:24px;min-height:24px;padding:0 6px;border-radius:3px;font-size:11px;line-height:1.2;}
+.df-button[data-size=compact]{gap:4px;}
+.df-button[data-size=compact] svg{width:12px;height:12px;}
+.df-compact-select{display:inline-flex;align-items:center;gap:4px;min-width:0;border:1px solid var(--app-border);background:var(--app-surface);color:var(--app-foreground);font-family:inherit;}
+.df-compact-select{max-width:190px;justify-content:space-between;cursor:pointer;}
+.df-compact-select span,.df-compact-menu span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.df-compact-select svg,.df-compact-menu svg{flex:none;}
+.df-button[data-size=compact]{cursor:pointer;white-space:nowrap;}
+.df-input[data-size=compact]{width:150px;}
+.df-compact-select:disabled,.df-input[data-size=compact]:disabled,.df-button[data-size=compact]:disabled{opacity:.45;cursor:default;}
+.df-compact-select:focus-visible,.df-input[data-size=compact]:focus-visible,.df-button[data-size=compact]:focus-visible{outline:1px solid var(--app-primary,#3b82f6);outline-offset:0;}
+.df-compact-menu{position:fixed;z-index:10000;box-sizing:border-box;overflow:auto;padding:2px;border:1px solid var(--app-border,#8885);border-radius:3px;background:var(--app-surface,Canvas);color:var(--app-foreground,CanvasText);font-family:inherit;font-size:11px;box-shadow:0 4px 12px #0003;}
+.df-compact-menu [role=option]{display:flex;align-items:center;justify-content:space-between;gap:4px;height:23px;padding:0 5px;cursor:pointer;}
+.df-compact-menu [data-active=true]{background:color-mix(in srgb,var(--app-primary,#3b82f6) 16%,transparent);}

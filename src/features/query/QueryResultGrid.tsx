@@ -1,7 +1,8 @@
+import { Button, Checkbox, Input } from '../../components/ui';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { List, Columns3, Download, ArrowUpDown, ScanLine, X, Eye } from 'lucide-react';
+import { List, Columns3, Download, ArrowUpDown, ScanLine, X, Eye, Trash2, Undo2 } from 'lucide-react';
 import DataPagination from './DataPagination';
 import ResultExportDialog from './ResultExportDialog';
 import type { QueryCell, QueryResult } from './query.service';
@@ -15,7 +16,8 @@ function bounds(s: Selection) {
     return { top: Math.min(s.anchor.row,s.end.row), bottom: Math.max(s.anchor.row,s.end.row), left: Math.min(s.anchor.col,s.end.col), right: Math.max(s.anchor.col,s.end.col) };
 }
 function tsv(value: string) { return /[\t\r\n"]/.test(value) ? `"${value.replace(/"/g,'""')}"` : value; }
-export default function QueryResultGrid({ result, onServerPage, busy }: { result: QueryResult; onServerPage:(page:number,limit:number,count:boolean)=>void; busy:boolean }) {
+export default function QueryResultGrid({ result, onServerPage, busy, onEdit, isModified, onDeleteRows, onUndoDelete, isDeleted, paginationLocked }: { result: QueryResult; onServerPage:(page:number,limit:number,count:boolean)=>void; busy:boolean; onEdit?: (row: QueryCell[], col: number, value: QueryCell) => string | void; isModified?: (row: QueryCell[], col: number) => boolean; onDeleteRows?: (rows: QueryCell[][]) => void; onUndoDelete?: (rows: QueryCell[][]) => void; isDeleted?: (row: QueryCell[]) => boolean; paginationLocked?: boolean }) {
+    const [editing,setEditing] = useState<{row:QueryCell[];col:number;value:string}|null>(null);
     const scroll = useRef<HTMLDivElement>(null);
     const [selection,setSelection] = useState<Selection | null>(null);
     const [inspector,setInspector] = useState(false);
@@ -65,6 +67,7 @@ export default function QueryResultGrid({ result, onServerPage, busy }: { result
     const virtual = useVirtualizer({count:rows.length,getScrollElement:()=>scroll.current,estimateSize:()=>26,overscan:12,scrollMargin:28});
     const range = selection ? bounds(selection) : null;
     const valid = !!range && range.bottom<=lastRow && range.right<=lastCol;
+    const selectedRows = valid && range ? pageRows.slice(range.top, range.bottom+1) : [];
     function select(anchor:Point,end=anchor) { if(lastRow<0||lastCol<0)return; setSelection({anchor,end}); setNotice(''); scroll.current?.focus({preventScroll:true}); }
     function all() { select({row:0,col:0},{row:lastRow,col:lastCol}); }
     async function copy(headers=false) {
@@ -91,11 +94,13 @@ export default function QueryResultGrid({ result, onServerPage, busy }: { result
     const inspected=selection?.end;
     const inspectedCell=inspected && valid ? pageRows[inspected.row]?.[inspected.col] : undefined;
     return <>{exportOpen&&<ResultExportDialog result={result} pageRows={pageRows} filtered={filtered} visible={visible} onClose={()=>setExportOpen(false)} onExport={()=>setNotice("Export prepared")}/>}<div className="df-grid-actions df-grid-tools">
-        <input aria-label="Search loaded results" placeholder={server?"Search fetched page…":"Search results…"} value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/>
-        <details className="df-grid-columns"><summary><Columns3 size={12}/> Columns ({visible.length})</summary><div>{result.columns.map((c,i)=><label key={i}><input type="checkbox" checked={!hidden.includes(i)} disabled={visible.length===1&&!hidden.includes(i)} onChange={()=>setHidden(old=>old.includes(i)?old.filter(n=>n!==i):[...old,i])}/>{c.name}</label>)}</div></details>
-        <button type="button" onClick={()=>setExportOpen(true)} disabled={busy||!result.columns.length}><Download/> Export</button>
-        <button type="button" onClick={autoFit}><ScanLine/> Auto-fit</button>
-        <button type="button" aria-pressed={inspector} onClick={()=>setInspector(v=>!v)}><Eye/> Inspector</button>
+        <Input size="compact" aria-label="Search loaded results" placeholder={server?"Search fetched page…":"Search results…"} value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/>
+        <details className="df-grid-columns"><summary><Columns3 size={12}/> Columns ({visible.length})</summary><div>{result.columns.map((c,i)=><Checkbox key={i} size="compact" label={c.name} checked={!hidden.includes(i)} disabled={visible.length===1&&!hidden.includes(i)} onChange={()=>setHidden(old=>old.includes(i)?old.filter(n=>n!==i):[...old,i])}/>)}</div></details>
+        <Button size="compact" variant="outline" type="button" onClick={()=>setExportOpen(true)} disabled={busy||!result.columns.length}><Download/> Export</Button>
+        {onDeleteRows && <Button size="compact" variant="outline" type="button" disabled={busy || !selectedRows.some(row=>!isDeleted?.(row))} onClick={()=>onDeleteRows(selectedRows.filter(row=>!isDeleted?.(row)))}><Trash2/> Delete rows</Button>}
+        {onUndoDelete && <Button size="compact" variant="outline" type="button" disabled={busy || !selectedRows.some(row=>isDeleted?.(row))} onClick={()=>onUndoDelete(selectedRows)}><Undo2/> Undo delete</Button>}
+        <Button size="compact" variant="outline" type="button" onClick={autoFit}><ScanLine/> Auto-fit</Button>
+        <Button size="compact" variant="outline" type="button" aria-pressed={inspector} onClick={()=>setInspector(v=>!v)}><Eye/> Inspector</Button>
         <span className="df-grid-count">{notice||`${filtered.length} ${server?"page":"loaded"} rows${result.truncated?' · truncated':''}`}</span>
     </div>
     <div className="df-grid-inspector-layout"><div className="df-result-scroll" ref={scroll} tabIndex={0} onKeyDown={key} role="grid" aria-label="Query results" aria-rowcount={rows.length+1} aria-colcount={visible.length+1} aria-multiselectable="true">
@@ -108,12 +113,12 @@ export default function QueryResultGrid({ result, onServerPage, busy }: { result
                 </div>;
             })}</div>)}</div>
             <div role="rowgroup" style={{height:virtual.getTotalSize(),position:'relative'}}>{virtual.getVirtualItems().map(item=>{
-                const row=rows[item.index];return <div role="row" aria-rowindex={item.index+2} key={row.id} className={`df-grid-row df-grid-data${item.index%2?' df-grid-stripe':''}`} style={{transform:`translateY(${item.start-28}px)`,height:item.size}}>{row.getVisibleCells().map(cell=>{
+                const row=rows[item.index];return <div role="row" aria-rowindex={item.index+2} key={row.id} className={`df-grid-row df-grid-data${item.index%2?' df-grid-stripe':''}${isDeleted?.(row.original)?' df-grid-deleted':''}`} style={{transform:`translateY(${item.start-28}px)`,height:item.size}}>{row.getVisibleCells().map(cell=>{
                     const col=cell.column.id==='number'?-1:Number(cell.column.id.slice(1));const value=col<0?String(current*(server?(result.limit??1000):pageSize)+item.index+1):display(row.original[col]);
                     const active=!!(valid&&range&&item.index>=range.top&&item.index<=range.bottom&&(col<0||col>=range.left&&col<=range.right));
-                    return <div role={col<0?'rowheader':'gridcell'} aria-selected={active} key={cell.id} title={value.slice(0,512)} style={{width:cell.column.getSize()}} className={`df-grid-cell${col<0?' df-grid-index':''}${col>=0&&row.original[col]?.kind==='null'?' df-grid-null':''}${active?' df-grid-selected':''}`} onDoubleClick={()=>{if(col>=0){select({row:item.index,col});setInspector(true);}}} onClick={e=>{if(col<0)select({row:e.shiftKey&&selection?selection.anchor.row:item.index,col:0},{row:item.index,col:lastCol});else {const p={row:item.index,col};select(e.shiftKey&&selection?selection.anchor:p,p);}}}>{value.slice(0,512)}</div>;
+                    return <div role={col<0?'rowheader':'gridcell'} aria-selected={active} key={cell.id} title={value.slice(0,512)} style={{width:cell.column.getSize()}} className={`df-grid-cell${col<0?' df-grid-index':''}${col>=0&&row.original[col]?.kind==='null'?' df-grid-null':''}${active?' df-grid-selected':''}${isModified?.(row.original,col)?' df-grid-modified':''}`} onDoubleClick={()=>{if(col>=0){select({row:item.index,col});if(onEdit&&!busy&&!isDeleted?.(row.original)&&row.original[col]?.kind!=='hex')setEditing({row:row.original,col,value:row.original[col]?.kind==='null'?'':display(row.original[col])});else setInspector(true);}}} onClick={e=>{if(col<0)select({row:e.shiftKey&&selection?selection.anchor.row:item.index,col:0},{row:item.index,col:lastCol});else {const p={row:item.index,col};select(e.shiftKey&&selection?selection.anchor:p,p);}}}>{editing?.row===row.original&&editing.col===col ? <Input size="compact" autoFocus aria-label="Edit cell (Enter to stage, Ctrl+Enter for NULL, Escape to cancel)" value={editing.value} onClick={e=>e.stopPropagation()} onDoubleClick={e=>e.stopPropagation()} onChange={e=>setEditing({...editing,value:e.target.value})} onBlur={()=>setEditing(null)} onKeyDown={e=>{e.stopPropagation();if(e.key==='Escape'){setEditing(null);return;}if(e.key==='Enter'){e.preventDefault();const error=onEdit?.(editing.row,col,e.ctrlKey?{kind:'null'}:{kind:'text',value:editing.value});if(error)setNotice(error);else setEditing(null);}}}/> : value.slice(0,512)}</div>;
                 })}</div>;
             })}</div>
         </div>{!rows.length&&<div className="df-grid-empty">No rows returned.</div>}
-    </div>{inspector && <aside className="df-cell-inspector" aria-label="Cell inspector"><div className="df-inspector-heading"><strong>Cell inspector</strong><button type="button" title="Close inspector" aria-label="Close inspector" onClick={()=>setInspector(false)}><X size={13}/></button></div>{inspectedCell && inspected ? <><div className="df-inspector-meta">{result.columns[inspected.col].name} · {result.columns[inspected.col].dataType} · Row {current*(server?(result.limit??1000):pageSize)+inspected.row+1}</div><textarea aria-label="Full returned cell value" readOnly value={display(inspectedCell)}/><div className="df-inspector-meta">{inspectedCell.kind==='null'?'SQL NULL':`${display(inspectedCell).length.toLocaleString()} characters`}</div></> : <div className="df-inspector-meta">Select a cell to inspect its value.</div>}</aside>}</div><DataPagination page={current+1} total={server?(result.total??null):filtered.length} loaded={server?result.rows.length:pageRows.length} hasNext={!!result.hasNext} server={server} busy={busy} limit={server?(result.limit??1000):limit} limited={server||limited} truncated={result.truncated} elapsedMs={result.elapsedMs} onCount={()=>onServerPage(current+1,result.limit??1000,true)} onPage={p=>server?onServerPage(p,result.limit??1000,result.total!=null):setPage(p-1)} onLimit={n=>{if(server)onServerPage(1,n,result.total!=null);else{setLimit(n);setPage(0);}}} onLimited={v=>{setLimited(v);setPage(0);}}/></>;
+    </div>{inspector && <aside className="df-cell-inspector" aria-label="Cell inspector"><div className="df-inspector-heading"><strong>Cell inspector</strong><Button size="compact" variant="ghost" type="button" title="Close inspector" aria-label="Close inspector" onClick={()=>setInspector(false)}><X size={13}/></Button></div>{inspectedCell && inspected ? <><div className="df-inspector-meta">{result.columns[inspected.col].name} · {result.columns[inspected.col].dataType} · Row {current*(server?(result.limit??1000):pageSize)+inspected.row+1}</div><textarea aria-label="Full returned cell value" readOnly value={display(inspectedCell)}/><div className="df-inspector-meta">{inspectedCell.kind==='null'?'SQL NULL':`${display(inspectedCell).length.toLocaleString()} characters`}</div></> : <div className="df-inspector-meta">Select a cell to inspect its value.</div>}</aside>}</div><DataPagination page={current+1} total={server?(result.total??null):filtered.length} loaded={server?result.rows.length:pageRows.length} hasNext={!!result.hasNext} server={server} busy={busy||!!paginationLocked} limit={server?(result.limit??1000):limit} limited={server||limited} truncated={result.truncated} elapsedMs={result.elapsedMs} onCount={()=>onServerPage(current+1,result.limit??1000,true)} onPage={p=>server?onServerPage(p,result.limit??1000,result.total!=null):setPage(p-1)} onLimit={n=>{if(server)onServerPage(1,n,result.total!=null);else{setLimit(n);setPage(0);}}} onLimited={v=>{setLimited(v);setPage(0);}}/></>;
 }

@@ -5,3 +5,7 @@
 .df-query-database .df-connection-option { padding:5px 7px; }
 .df-query-database .df-connection-option span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .df-query-database .df-query-refresh:hover:not(:disabled) { background:var(--app-secondary); }
+
+.df-query-database .df-compact-select{width:220px;max-width:220px;}
+
+.df-query-database .df-button[data-size=compact],.df-query-database .df-compact-select{padding:0 6px;border-radius:3px;height:24px;}

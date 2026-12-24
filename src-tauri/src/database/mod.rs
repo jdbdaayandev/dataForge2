@@ -147,3 +147,9 @@ pub async fn database_mysql_execute(input: query::QueryInput) -> Result<query::Q
 
 #[tauri::command]
 pub fn database_mysql_cancel(request_id: String) -> Result<bool, String> { query::cancel(request_id) }
+
+mod mutation;
+#[tauri::command]
+pub async fn database_mysql_save_rows(input: mutation::Input) -> Result<(), String> {
+    mutation::save(input).await
+}

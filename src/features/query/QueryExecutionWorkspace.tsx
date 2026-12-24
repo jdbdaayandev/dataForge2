@@ -1,13 +1,13 @@
+import { Button, Select, Checkbox } from '../../components/ui';
 import { format } from 'sql-formatter';
 import QueryHistory from './QueryHistory';
 import { addHistory } from './query-history';
 import './query-history.css';
-import { useEffect, useRef, useState, useId } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { editor, MarkerSeverity } from 'monaco-editor';
 import { parseQueryError, type QueryDiagnostic } from './query-errors';
 import { Play, ListStart, Eraser, Square, History, AlignLeft } from 'lucide-react';
 import SqlEditor from './SqlEditor';
-import { ConnectionSelect } from '../explorer/ConnectionControls';
 import '../explorer/connection-dialog.css';
 import './sql-completion.css';
 import { registerSqlCompletion } from './sql-completion';
@@ -98,7 +98,6 @@ export default function QueryExecutionWorkspace({ tab, connected, preferences, o
     useEffect(() => () => { selectionListener.current?.dispose(); selectionListener.current = null; }, []);
     const [mounted, setMounted] = useState(0);
     const [timeoutSeconds, setTimeoutSeconds] = useState(60);
-    const timeoutId = useId();
     const [historyOpen, setHistoryOpen] = useState(false);
     const [recordHistory, setRecordHistory] = useState(false);
     const [historyError, setHistoryError] = useState('');
@@ -153,14 +152,14 @@ export default function QueryExecutionWorkspace({ tab, connected, preferences, o
     }
     return <>
         <div className="df-execution-toolbar" role="toolbar" aria-label="SQL execution">
-            <button type="button" disabled={!canRun || !tab.sql.trim()} onClick={() => run(false)}><Play/>Run</button>
-            <button type="button" disabled={!canRun || !hasSelection} onClick={() => run(true)}><ListStart/>Run Selected</button>
-            <button type="button" disabled={!busy} title="Stop waiting for this query" onClick={() => void runs.stop(tab.id)}><Square/>Stop</button>
-            <button type="button" disabled={busy || !tab.sql} onClick={() => { if (window.confirm('Clear this SQL draft?')) onChange(''); }}><Eraser/>Clear</button>
-            <button type="button" disabled={busy || !tab.sql.trim()} onClick={formatDraft}><AlignLeft/>Format</button>
-            <button type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen(v => !v)}><History/>History</button>
-            <label className="df-history-record" title="Stores executed SQL locally in plain text"><input type="checkbox" checked={recordHistory} onChange={e => setRecordHistory(e.target.checked)}/>Record history</label>
-            <div className="df-query-timeout"><label htmlFor={timeoutId}>Timeout</label><ConnectionSelect<string> id={timeoutId} label="Query timeout" disabled={busy} value={String(timeoutSeconds)} options={[15,30,60,120,300].map(n=>({value:String(n),label:`${n}s`}))} onChange={v=>setTimeoutSeconds(Number(v))}/></div>
+            <Button size="compact" variant="outline" type="button" disabled={!canRun || !tab.sql.trim()} onClick={() => run(false)}><Play/>Run</Button>
+            <Button size="compact" variant="outline" type="button" disabled={!canRun || !hasSelection} onClick={() => run(true)}><ListStart/>Run Selected</Button>
+            <Button size="compact" variant="outline" type="button" disabled={!busy} title="Stop waiting for this query" onClick={() => void runs.stop(tab.id)}><Square/>Stop</Button>
+            <Button size="compact" variant="outline" type="button" disabled={busy || !tab.sql} onClick={() => { if (window.confirm('Clear this SQL draft?')) onChange(''); }}><Eraser/>Clear</Button>
+            <Button size="compact" variant="outline" type="button" disabled={busy || !tab.sql.trim()} onClick={formatDraft}><AlignLeft/>Format</Button>
+            <Button size="compact" variant="outline" type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen(v => !v)}><History/>History</Button>
+            <div className="df-history-record" title="Stores executed SQL locally in plain text"><Checkbox size="compact" label="Record history" checked={recordHistory} onChange={e => setRecordHistory(e.target.checked)}/></div>
+            <div className="df-query-timeout"><span>Timeout</span><Select size="compact" label="Query timeout" disabled={busy} value={String(timeoutSeconds)} options={[15,30,60,120,300].map(n=>({value:String(n),label:`${n}s`}))} onChange={v=>setTimeoutSeconds(Number(v))}/></div>
             <span role="status">{busy ? 'Executing…' : connected ? 'Ready' : 'Offline'}</span>
         </div>
         {historyError && <div className="df-history-error" role="alert">{historyError}</div>}
@@ -175,7 +174,7 @@ export default function QueryExecutionWorkspace({ tab, connected, preferences, o
         }}/>
         {state && <><div className="df-result-splitter" role="separator" aria-label="Resize query results" aria-orientation="horizontal" aria-valuemin={20} aria-valuemax={75} aria-valuenow={split} tabIndex={0} onPointerDown={e => e.currentTarget.setPointerCapture(e.pointerId)} onPointerMove={e => {if (e.currentTarget.hasPointerCapture(e.pointerId) && panes.current) {const rect = panes.current.getBoundingClientRect(); if (rect.height) resize((rect.bottom - e.clientY) / rect.height * 100);}}} onKeyDown={e => {if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {e.preventDefault(); resize(split + (e.key === 'ArrowUp' ? 5 : -5));}}}/>
         <div className="df-execution-output" style={{flexBasis: `${split}%`}}>
-            {state.script && <div className="df-script-results" role="group" aria-label="Statement results">{state.script.map((item,i)=><button type="button" key={i} disabled={busy} aria-pressed={resultIndex===i || (resultIndex===-1 && i===state.script!.length-1)} onClick={()=>setResultIndex(i)}>Statement {i+1} · {item.status}</button>)}{busy && <span>Executing statement {state.script.length+1}…</span>}</div>}
+            {state.script && <div className="df-script-results" role="group" aria-label="Statement results">{state.script.map((item,i)=><Button size="compact" variant="outline" type="button" key={i} disabled={busy} aria-pressed={resultIndex===i || (resultIndex===-1 && i===state.script!.length-1)} onClick={()=>setResultIndex(i)}>Statement {i+1} · {item.status}</Button>)}{busy && <span>Executing statement {state.script.length+1}…</span>}</div>}
             <QueryResultPanel key={`${tab.id}-${resultIndex}`} state={shown ?? state} onPage={(page,limit,count)=>{if(canRun && state.input && state.result?.page && state.input.connectionId===tab.connectionId && state.input.database===tab.database) void runs.run(tab.id,{...state.input,page,limit,count});}} pageDisabled={!!state.script || !canRun || state.input?.connectionId!==tab.connectionId || state.input?.database!==tab.database} maximized={maximized} onToggleMaximize={()=>setMaximized(v=>!v)}/>
 
         </div></>}

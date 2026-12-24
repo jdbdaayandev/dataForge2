@@ -1,3 +1,4 @@
+import { EDITOR_FONT_FAMILY } from '../settings/preferences';
 import { useLayoutEffect } from 'react';
 import Editor, { type OnMount } from '@monaco-editor/react';
 import type { Preferences } from '../settings/preferences';
@@ -45,12 +46,13 @@ export default function SqlEditor({ tabId, value, onChange, preferences, onMount
                 quickSuggestionsDelay: 0,
                 suggestOnTriggerCharacters: true,
                 wordBasedSuggestions: 'off',
-                fontFamily: 'Consolas, monospace',
+                fontFamily: EDITOR_FONT_FAMILY,
+                lineHeight: Math.max(preferences.editorLineHeight, preferences.editorFontSize + 2),
                 fontSize: preferences.editorFontSize,
                 tabSize: preferences.tabSize,
                 wordWrap: preferences.wordWrap ? 'on' : 'off',
                 lineNumbers: preferences.lineNumbers ? 'on' : 'off',
-                minimap: { enabled: false },
+                minimap: { enabled: preferences.editorMinimap },
                 scrollBeyondLastLine: false,
                 fixedOverflowWidgets: true,
                 padding: { top: 8, bottom: 8 },
