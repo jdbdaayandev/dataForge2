@@ -1,3 +1,4 @@
+import { databaseCredentials } from "../services/database";
 import Settings from "../features/settings/Settings";
 import {loadPreferences,savePreferences} from "../features/settings/preferences";
 import ConnectionDialog from "../features/explorer/ConnectionDialog";
@@ -22,6 +23,7 @@ export default function MainLayout() {
   const [items,setItems] = useState(loadConnections);
   const [editor,setEditor] = useState<Connection | "new" | null>(null);
   const [remove,setRemove] = useState<Connection | null>(null);
+  const [removing,setRemoving] = useState(false);
   const [storageError,setStorageError] = useState("");
   const persist = (next:Connection[]) => {saveConnections(next);setItems(next);};
   const [preferences,setPreferences] = useState(loadPreferences);
@@ -58,7 +60,7 @@ export default function MainLayout() {
     {preferences.toolbar && <Toolbar sidebarVisible={sidebarVisible}/>}
     <WorkspaceLayout preferences={preferences} selectedConnectionId={selectedConnectionId} onSelectConnection={setSelectedConnectionId} tabs={tabs} active={active} onActivate={setActive} onCloseTab={closeTab} onNewTab={newTab} onSql={(id,sql)=>setTabs(t=>t.map(x=>x.id===id?{...x,sql}:x))} sidebarVisible={sidebarVisible} items={items} onNew={()=>setEditor("new")} onEdit={setEditor} onRemove={setRemove}/>
     {editor && <ConnectionDialog initial={editor === "new" ? undefined : editor} onClose={()=>setEditor(null)} onSave={item=>{persist(items.some(x=>x.id===item.id)?items.map(x=>x.id===item.id?item:x):[...items,item]);setEditor(null);}}/>}
-    {remove && <ConfirmDialog open title="Remove connection" danger message={`Remove ${remove.name} from saved connections? No database data will be deleted.`} onClose={()=>setRemove(null)} onConfirm={()=>{try{persist(items.filter(x=>x.id!==remove.id));setRemove(null);}catch(err){setStorageError(String(err));setRemove(null);}}}/>}
+    {remove && <ConfirmDialog open title="Remove connection" danger message={`Remove ${remove.name} from saved connections? No database data will be deleted.`} busy={removing} onClose={()=>setRemove(null)} onConfirm={()=>{if(removing)return;setRemoving(true);void (async()=>{try{await databaseCredentials.remove(remove.id);persist(items.filter(x=>x.id!==remove.id));if(selectedConnectionId===remove.id)setSelectedConnectionId("");setRemove(null);}catch{setStorageError("Unable to remove connection. Its saved password may already have been deleted.");setRemove(null);}finally{setRemoving(false);}})();}}/>}
     {storageError && <div role="alert" className="px-3 py-2">{storageError}<Button onClick={()=>setStorageError("")}>Dismiss</Button></div>}
     <CommandError/>{preferences.statusBar && <StatusBar connection={items.find(x=>x.id===selectedConnectionId)} activeTab={tabs.find(x=>x.id===active)} tabCount={tabs.length} connectionCount={items.length}/>}
     {dialog === "appearance" && <Settings theme={theme} preferences={preferences} onPreview={setPreview} onClose={()=>{setPreview(null);setDialog(null);}} onApply={(p,t)=>{const previous = localStorage.getItem(STORAGE_KEY); persistTheme(t); try { savePreferences(p); } catch (error) { if (previous === null) localStorage.removeItem(STORAGE_KEY); else localStorage.setItem(STORAGE_KEY, previous); throw error; } setPreferences(p);setTheme(t);setPreview(null);}}/>}

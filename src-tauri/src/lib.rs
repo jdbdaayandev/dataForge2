@@ -1,3 +1,5 @@
+mod database;
+
 use tauri::{AppHandle, Manager};
 
 #[tauri::command]
@@ -16,7 +18,7 @@ async fn finish_startup(app: AppHandle) -> Result<(), String> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![finish_startup])
+        .invoke_handler(tauri::generate_handler![finish_startup, database::database_capabilities, database::database_mysql_probe, database::database_credential_save, database::database_credential_exists, database::database_credential_delete, database::database_mysql_probe_saved])
         .run(tauri::generate_context!())
         .expect("Error while running DataForge 2");
 }

@@ -11,3 +11,36 @@
 .df-connection-actions { display:flex; justify-content:flex-end; gap:8px; padding-top:12px; border-top:1px solid var(--app-border); }
 .df-connection-actions button { min-width:76px; }
 @media(max-width:400px) { .df-connection-fields { grid-template-columns:minmax(0,1fr); gap:5px; } }
+.df-connection-fields { border:0; padding:0; margin:0; min-width:0; }
+.df-password-row { display:flex; align-items:center; gap:4px; min-width:0; }
+.df-password-row input { flex:1; }
+.df-connection-fields input[type=checkbox] { width:16px; height:16px; }
+.df-connection-wide,.df-connection-section { grid-column:1/-1; }
+.df-connection-section { border-top:1px solid var(--app-border); padding-top:10px; font-weight:600; }
+
+/* Theme-aware connection controls. */
+.df-connection-select { position:relative; min-width:0; }
+.df-connection-select-trigger { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; min-height:32px; padding:6px 10px; border:1px solid var(--app-border); border-radius:5px; background:var(--app-background); color:var(--app-foreground); text-align:left; font:inherit; }
+.df-connection-select-trigger span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.df-connection-select-trigger svg { flex:none; color:var(--app-muted); transition:transform .15s; }
+.df-connection-select-trigger svg.is-open { transform:rotate(180deg); }
+.df-connection-select-trigger:hover:not(:disabled), .df-connection-select-trigger[aria-expanded=true] { border-color:var(--app-primary); }
+.df-connection-options { position:absolute; bottom:calc(100% + 5px); left:0; right:0; z-index:30; padding:4px; border:1px solid var(--app-border); border-radius:6px; background:var(--app-surface); box-shadow:0 8px 24px #0005; }
+.df-connection-option { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px; border-radius:4px; cursor:pointer; line-height:1.4; }
+.df-connection-option.is-focused { background:var(--app-secondary); }
+.df-connection-option[aria-selected=true] { color:var(--app-primary); }
+.df-connection-option svg { flex:none; }
+.df-connection-checkbox { display:inline-flex; align-items:center; gap:8px; cursor:pointer; }
+.df-connection-checkbox-control { position:relative; display:inline-flex; width:16px; height:16px; flex:none; }
+.df-connection-checkbox-control input[type=checkbox] { position:absolute; inset:0; margin:0; opacity:0; cursor:pointer; z-index:1; }
+.df-connection-checkbox-box { display:grid; place-items:center; width:16px; height:16px; border:1px solid var(--app-border); border-radius:4px; background:var(--app-background); color:var(--app-background); }
+.df-connection-checkbox-box svg { opacity:0; }
+.df-connection-checkbox-control input:checked + span { background:var(--app-primary); border-color:var(--app-primary); }
+.df-connection-checkbox-control input:checked + span svg { opacity:1; }
+.df-connection-checkbox:hover .df-connection-checkbox-box { border-color:var(--app-primary); }
+.df-connection-checkbox-control input:focus-visible + span { outline:2px solid var(--app-primary); outline-offset:2px; }
+.df-connection-fields:disabled .df-connection-checkbox { opacity:.5; cursor:not-allowed; }
+
+.df-connection-actions .df-test-connection { margin-right:auto; }
+.df-connection-success { display:flex; align-items:center; gap:6px; margin:0; color:var(--app-foreground); overflow-wrap:anywhere; }
+.df-connection-success svg { color:#22c55e; flex:none; }
