@@ -3,3 +3,7 @@
 
 .df-settings::backdrop{background:#0002}
 .df-settings{width:760px;height:620px}
+
+/* Keep selection indicators inside the card and avoid layout shifts. */
+.df-theme-cards>button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--app-primary)}
+.df-theme-cards>button:focus-visible{outline-offset:-2px}

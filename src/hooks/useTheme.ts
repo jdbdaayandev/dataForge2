@@ -8,12 +8,15 @@ export const themes = [
   ["dark-sepia", "Dark Sepia"],
 ] as const;
 export type Theme = (typeof themes)[number][0];
-const STORAGE_KEY = "dataforge2.appearance.theme";
-function initialTheme(): Theme {
+export const STORAGE_KEY = "dataforge2.appearance.theme";
+export function initialTheme(): Theme {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     return themes.find(([id]) => id === saved)?.[0] ?? "dark";
   } catch { return "dark"; }
+}
+export function persistTheme(theme: Theme) {
+  localStorage.setItem(STORAGE_KEY, theme);
 }
 export function useTheme() {
   const [theme, setTheme] = useState<Theme>(initialTheme);
@@ -28,6 +31,6 @@ export function useTheme() {
     if (effective === "system") media.addEventListener("change", apply);
     return () => media.removeEventListener("change", apply);
   }, [effective]);
-  useLayoutEffect(() => { try { localStorage.setItem(STORAGE_KEY, theme); } catch {} }, [theme]);
+
   return { theme, setTheme, setPreview };
 }

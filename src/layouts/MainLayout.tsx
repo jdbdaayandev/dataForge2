@@ -6,7 +6,7 @@ import { ConfirmDialog } from "../components/ui";
 import BrandLogo from "../components/BrandLogo";
 import { Button } from "../components/ui";
 import { useEffect, useRef, useState } from "react";
-import { useTheme } from "../hooks/useTheme";
+import { useTheme, persistTheme, STORAGE_KEY } from "../hooks/useTheme";
 import { CommandProvider } from "../commands/CommandContext";
 import CommandPalette from "../commands/CommandPalette";
 import { desktop, isDesktop } from "../services/desktop";
@@ -61,7 +61,7 @@ export default function MainLayout() {
     {remove && <ConfirmDialog open title="Remove connection" danger message={`Remove ${remove.name} from saved connections? No database data will be deleted.`} onClose={()=>setRemove(null)} onConfirm={()=>{try{persist(items.filter(x=>x.id!==remove.id));setRemove(null);}catch(err){setStorageError(String(err));setRemove(null);}}}/>}
     {storageError && <div role="alert" className="px-3 py-2">{storageError}<Button onClick={()=>setStorageError("")}>Dismiss</Button></div>}
     <CommandError/>{preferences.statusBar && <StatusBar connection={items.find(x=>x.id===selectedConnectionId)} activeTab={tabs.find(x=>x.id===active)} tabCount={tabs.length} connectionCount={items.length}/>}
-    {dialog === "appearance" && <Settings theme={theme} preferences={preferences} onPreview={setPreview} onClose={()=>{setPreview(null);setDialog(null);}} onApply={(p,t)=>{savePreferences(p);setPreferences(p);setTheme(t);setPreview(null);}}/>}
+    {dialog === "appearance" && <Settings theme={theme} preferences={preferences} onPreview={setPreview} onClose={()=>{setPreview(null);setDialog(null);}} onApply={(p,t)=>{const previous = localStorage.getItem(STORAGE_KEY); persistTheme(t); try { savePreferences(p); } catch (error) { if (previous === null) localStorage.removeItem(STORAGE_KEY); else localStorage.setItem(STORAGE_KEY, previous); throw error; } setPreferences(p);setTheme(t);setPreview(null);}}/>}
     <dialog ref={modal} className={`app-dialog${dialog === "palette" ? " palette-dialog" : ""}`} aria-label={dialog === "palette" ? "Command palette" : dialog === "appearance" ? "Appearance" : "About DataForge"} onCancel={event => { event.preventDefault(); setDialog(null); }}>
       {dialog === "palette" ? <CommandPalette close={() => setDialog(null)}/> : <>
         <div className="about-brand"><BrandLogo size={48}/><h2>DataForge</h2></div>
