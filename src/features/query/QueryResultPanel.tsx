@@ -1,0 +1,47 @@
+import { useEffect, useId, useState } from 'react';
+import { Maximize2, Minimize2 } from 'lucide-react';
+import type { Run } from './QueryExecutionWorkspace';
+import QueryResultGrid from './QueryResultGrid';
+
+
+const tabs = ['Result', 'Messages', 'Execution Info'] as const;
+type Panel = typeof tabs[number];
+export default function QueryResultPanel({ state, maximized, onToggleMaximize, onPage, pageDisabled }: { state: Run; maximized: boolean; onToggleMaximize: () => void; onPage:(page:number,limit:number,count:boolean)=>void; pageDisabled:boolean }) {
+    const [active, setActive] = useState<Panel>('Messages');
+    const id = useId();
+    const result = state.result;
+    useEffect(() => {
+        if(state.status !== 'running' || !state.result) setActive(state.result?.columns.length && state.status !== 'error' ? 'Result' : 'Messages');
+    }, [state]);
+    const message = state.status === 'running' ? 'Executing SQL…' : state.status === 'error' ? state.error ?? 'Query failed.' : 'Statement completed successfully.';
+    return <>
+        <div className="df-result-tabs" role="tablist" aria-label="Query output">
+            {tabs.map((tab, index) => <button key={tab} id={`${id}-${index}`} type="button" role="tab" aria-selected={active === tab} aria-controls={`${id}-panel`} tabIndex={active === tab ? 0 : -1} onClick={() => setActive(tab)} onKeyDown={e => {
+                const next = e.key === 'ArrowRight' ? (index + 1) % tabs.length : e.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : -1;
+                if (next < 0) return;
+                e.preventDefault(); e.stopPropagation(); setActive(tabs[next]); document.getElementById(`${id}-${next}`)?.focus();
+            }}>{tab}</button>)}
+            <button type="button" className="df-result-maximize" role="button" aria-label={maximized?"Restore editor":"Maximize results"} title={maximized?"Restore editor":"Maximize results"} onClick={onToggleMaximize}>{maximized?<Minimize2 size={13}/>:<Maximize2 size={13}/>}</button>
+        </div>
+        <div className="df-result-body" id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tabs.indexOf(active)}`}>
+            <div className="df-result-grid-pane" hidden={active !== 'Result'}>
+                {result?.columns.length ? <QueryResultGrid result={result} onServerPage={onPage} busy={pageDisabled}/> : <div className="df-grid-empty">{state.status === 'running' ? 'Waiting for results…' : 'No tabular result available.'}</div>}
+            </div>
+            {active === 'Messages' && <div className="df-result-details">
+                <div role={state.status === 'error' ? 'alert' : 'status'} className={state.status === 'error' ? 'df-message-error' : ''}>{message}</div>
+                {result?.truncated && <p>Result truncated by backend limits. Additional rows may exist.</p>}
+                {result && <p>Affected rows: {result.affectedRows} · Last insert ID: {result.lastInsertId}</p>}
+            </div>}
+            {active === 'Execution Info' && <div className="df-result-details"><dl>
+                <dt>Database</dt><dd>{state.database ?? '(none)'}</dd>
+                <dt>Status</dt><dd>{state.status}</dd>
+                <dt>Duration</dt><dd>{result ? `${result.elapsedMs} ms` : '—'}</dd>
+                <dt>Returned rows</dt><dd>{result?.rows.length ?? '—'}</dd>
+                <dt>Affected rows</dt><dd>{result?.affectedRows ?? '—'}</dd>
+                <dt>Last insert ID</dt><dd>{result?.lastInsertId ?? '—'}</dd>
+                <dt>Truncated</dt><dd>{result ? (result.truncated ? 'Yes' : 'No') : '—'}</dd>
+            </dl></div>}
+        </div>
+        {(active !== 'Result' || !result?.columns.length) && <div className="df-result-summary df-result-footer" role="status"><span>{state.status === 'running' ? 'Executing…' : state.status === 'error' ? 'Query failed' : 'Query completed'}</span><span>{result ? `${result.rows.length} returned · ${result.elapsedMs} ms${result.truncated ? ' · Truncated' : ''}` : ''}</span></div>}
+    </>;
+}

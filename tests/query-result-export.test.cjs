@@ -1,0 +1,14 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const ts=require('typescript');
+const path=require('node:path');
+const source=fs.readFileSync(path.join(__dirname,'../src/features/query/result-export.ts'),'utf8');
+const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const mod={exports:{}};new Function('module','exports','require',compiled)(mod,mod.exports,require);
+const {exportValue,buildExport,makeCsv}=mod.exports;
+test('preserves NULL, binary and large integer text',()=>{assert.equal(exportValue({kind:'null'}),null);assert.equal(exportValue({kind:'hex',value:'ff'}),'0xff');assert.equal(exportValue({kind:'text',value:'9007199254740993'}),'9007199254740993');});
+test('keeps duplicate column names and selected column order',()=>{const r={columns:[{name:'id'},{name:'id'}]};assert.deepEqual(buildExport(r,[[{kind:'text',value:'a'},{kind:'null'}]],[1,0]),{columns:['id','id'],rows:[[null,'a']]});});
+test('CSV escapes quotes and line breaks',()=>assert.equal(makeCsv({columns:['a'],rows:[['x"\ny']]},true,',',false),'\uFEFF"a"\r\n"x""\ny"'));
+test('CSV neutralizes formulas',()=>assert.equal(makeCsv({columns:[],rows:[['=1+1',' +2','@x','-1']]},false,',',true),'\uFEFF"\'=1+1","\' +2","\'@x","\'-1"'));
+test('CSV supports custom delimiters and no header',()=>assert.equal(makeCsv({columns:['a','b'],rows:[['x',null]]},false,';',false),'\uFEFF"x";""'));

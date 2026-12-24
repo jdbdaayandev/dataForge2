@@ -13,6 +13,9 @@ pub struct QueryInput {
     pub connection_id: String,
     pub database: Option<String>,
     pub sql: String,
+    pub page: Option<u32>,
+    pub limit: Option<usize>,
+    pub count: Option<bool>,
 }
 
 #[derive(Serialize)]
@@ -32,6 +35,10 @@ pub struct QueryOutput {
     last_insert_id: String,
     elapsed_ms: u64,
     truncated: bool,
+    page: Option<u32>,
+    limit: Option<usize>,
+    total: Option<u64>,
+    has_next: bool,
 }
 
 fn single_statement(sql: &str) -> Result<&str, String> {
@@ -41,6 +48,28 @@ fn single_statement(sql: &str) -> Result<&str, String> {
         return Err("Enter one SQL statement (maximum 1 MiB). Embedded semicolons are not supported yet.".into());
     }
     Ok(sql)
+}
+
+// Deliberately narrow grammar: no expressions, comments, functions or clauses
+// other than ORDER BY. Arbitrary SQL is never automatically replayed.
+fn pageable(sql: &str) -> bool {
+    let tokens: Vec<&str> = sql.split_whitespace().collect();
+    fn ident(s: &str) -> bool {
+        !s.is_empty() && s.split('.').all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') && !p.as_bytes()[0].is_ascii_digit())
+    }
+    fn list(s: &str) -> bool { s.split(',').all(|v| ident(v.trim())) }
+    if tokens.first().map(|v| v.eq_ignore_ascii_case("SELECT")) != Some(true) { return false; }
+    let Some(from) = tokens.iter().position(|v| v.eq_ignore_ascii_case("FROM")) else { return false; };
+    if from < 2 || tokens.len() <= from+1 { return false; }
+    let cols = tokens[1..from].join(" ");
+    if !(cols == "*" || list(&cols)) || !ident(tokens[from+1]) { return false; }
+    let tail = &tokens[from+2..];
+    if tail.is_empty() { return true; }
+    if tail.len()<3 || !tail[0].eq_ignore_ascii_case("ORDER") || !tail[1].eq_ignore_ascii_case("BY") { return false; }
+    tail[2..].join(" ").split(',').all(|v| {
+        let t: Vec<_> = v.split_whitespace().collect();
+        (t.len()==1 || (t.len()==2 && (t[1].eq_ignore_ascii_case("ASC") || t[1].eq_ignore_ascii_case("DESC")))) && ident(t[0])
+    })
 }
 
 fn quote_schema(name: &str) -> Result<String, String> {
@@ -59,6 +88,13 @@ fn query_error(error: sqlx::Error) -> String {
 
 pub async fn execute(input: QueryInput) -> Result<QueryOutput, String> {
     let sql = single_statement(&input.sql)?;
+    let paging = input.page.is_some() && pageable(sql);
+    if input.page.unwrap_or(1) > 1 && !paging { return Err("This statement cannot be safely paginated.".into()); }
+    let page = input.page.unwrap_or(1).max(1);
+    let limit = input.limit.unwrap_or(MAX_ROWS);
+    if ![100,500,1000].contains(&limit) { return Err("Invalid page limit.".into()); }
+    let offset = u64::from(page-1) * limit as u64;
+    let paged_sql = format!("{sql} LIMIT {} OFFSET {offset}", limit+1);
     let schema = input.database.as_deref().map(quote_schema).transpose()?;
     let started = Instant::now();
     let pool = pool::get(&input.connection_id).await?;
@@ -69,10 +105,15 @@ pub async fn execute(input: QueryInput) -> Result<QueryOutput, String> {
         let use_sql = format!("USE {schema}");
         (&mut *conn).execute(use_sql.as_str()).await.map_err(query_error)?;
     }
-    let mut output = QueryOutput { columns: vec![], rows: vec![], affected_rows: "0".into(), last_insert_id: "0".into(), elapsed_ms: 0, truncated: false };
+    let total = if paging && input.count.unwrap_or(false) {
+        let count_sql = format!("SELECT COUNT(*) FROM ({sql}) AS df_count");
+        let row = (&mut *conn).fetch_one(count_sql.as_str()).await.map_err(query_error)?;
+        Some(row.try_get::<u64,_>(0).map_err(query_error)?)
+    } else { None };
+    let mut output = QueryOutput { columns: vec![], rows: vec![], affected_rows: "0".into(), last_insert_id: "0".into(), elapsed_ms: 0, truncated: false, page: paging.then_some(page), limit: paging.then_some(limit), total, has_next: false };
     let mut bytes = 0usize;
     // Text protocol preserves decimal and large integer values without JS rounding.
-    let mut stream = (&mut *conn).fetch_many(sql);
+    let mut stream = (&mut *conn).fetch_many(if paging { paged_sql.as_str() } else { sql });
     while let Some(item) = stream.try_next().await.map_err(query_error)? {
         match item {
             Either::Left(result) => {
@@ -83,7 +124,7 @@ pub async fn execute(input: QueryInput) -> Result<QueryOutput, String> {
                 if output.columns.is_empty() {
                     output.columns = row.columns().iter().map(|c| QueryColumn { name: c.name().into(), data_type: c.type_info().name().into() }).collect();
                 }
-                if output.rows.len() >= MAX_ROWS { output.truncated = true; break; }
+                if output.rows.len() >= if paging { limit } else { MAX_ROWS } { if paging { output.has_next = true; } else { output.truncated = true; } break; }
                 let mut cells = Vec::with_capacity(row.len());
                 for i in 0..row.len() {
                     let raw = row.try_get_raw(i).map_err(query_error)?;
@@ -115,6 +156,10 @@ mod tests {
         assert_eq!(single_statement(" SELECT 1; ").unwrap(), "SELECT 1");
         assert!(single_statement("SELECT 1; SELECT 2").is_err());
         assert!(single_statement(";").is_err());
+    }
+    #[test] fn pagination_grammar() {
+        assert!(pageable("SELECT id, name FROM users ORDER BY id DESC"));
+        for sql in ["SELECT * FROM users LIMIT 10", "DELETE FROM users", "SELECT sleep(1) FROM users", "SELECT * FROM users FOR UPDATE", "SELECT * FROM users -- comment"] { assert!(!pageable(sql)); }
     }
     #[test] fn quotes_database_names() {
         assert_eq!(quote_schema("a`b").unwrap(), "`a``b`");
