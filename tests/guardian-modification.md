@@ -1,0 +1,2 @@
+# Phase 13.4 acceptance checks
+Run cargo test guardian. Use disposable tables only. Verify Cancel prevents execution for UPDATE without WHERE, DELETE without WHERE, nested SELECT WHERE, WHERE TRUE, WHERE (1=1), and mixed statements. UPDATE with outer WHERE remains High and requires confirmation. LIMIT does not waive confirmation. Existing Phase 13.3.1 frontend integration must already be installed. Lexical advisory only: CTEs, executable comments, complex predicates and SQL modes are not fully parsed. No backend enforcement or affected-row estimate.

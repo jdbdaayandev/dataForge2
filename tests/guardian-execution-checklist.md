@@ -1,0 +1,2 @@
+# Guardian editor integration
+Use a disposable database and table. Test Run and Run Selected with ALTER TABLE ... DROP COLUMN. Confirm dialog appears before any change; Cancel and Escape preserve column. Execute Anyway applies change. Test mixed SELECT; DROP script: cancel before any statement. Test failed analysis (unregistered IPC): no execution. Verify history records only approved runs. Verify connection change during analysis prevents execution. Existing result pagination and non-editor operations are not covered by this patch. Backend enforcement remains pending.
