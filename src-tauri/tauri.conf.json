@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "DataForge",
+  "productName": "Hexora",
   "version": "2.0.0",
   "identifier": "com.jdbdaayan.dataforge2",
   "build": {
@@ -13,10 +13,10 @@
     "windows": [
       {
         "label": "splashscreen",
-        "title": "DataForge",
+        "title": "Hexora",
         "url": "splashscreen.html",
-        "width": 480,
-        "height": 260,
+        "width": 540,
+        "height": 340,
         "center": true,
         "resizable": false,
         "decorations": false,
@@ -26,7 +26,7 @@
       },
       {
         "label": "main",
-        "title": "DataForge",
+        "title": "Hexora",
         "width": 1280,
         "height": 800,
         "minWidth": 1024,

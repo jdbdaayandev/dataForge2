@@ -20,7 +20,7 @@ export default function ProfileMenu() {
     {open && <div className="df-profile-panel" aria-label="Profile options">
       <div className="df-profile-heading">Profile</div>
       <button disabled={!enabled('view.appearance')} onClick={() => { setOpen(false); void execute('view.appearance'); }}><Settings size={15}/>Settings</button>
-      <button disabled={!enabled('help.about')} onClick={() => { setOpen(false); void execute('help.about'); }}><Info size={15}/>About DataForge</button>
+      <button disabled={!enabled('help.about')} onClick={() => { setOpen(false); void execute('help.about'); }}><Info size={15}/>About Hexora</button>
     </div>}
   </div>;
 }

@@ -23,7 +23,7 @@ export default function Toolbar({sidebarVisible}: Props) {
       <IconButton label="Toggle sidebar (Ctrl+B)" aria-pressed={sidebarVisible} className={sidebarVisible ? "bg-accent text-accent-foreground" : undefined} disabled={!enabled("view.sidebar")} onClick={() => void execute("view.sidebar")}><PanelLeft/></IconButton>
       <IconButton label="Command Palette (Ctrl+K)" disabled={!enabled("command.palette")} onClick={() => void execute("command.palette")}><Search/></IconButton>
       <IconButton label="Settings (Ctrl+,)" disabled={!enabled("view.appearance")} onClick={() => void execute("view.appearance")}><Settings/></IconButton>
-      <IconButton label="About DataForge" disabled={!enabled("help.about")} onClick={() => void execute("help.about")}><Info/></IconButton>
+      <IconButton label="About Hexora" disabled={!enabled("help.about")} onClick={() => void execute("help.about")}><Info/></IconButton>
       <ProfileMenu/>
     </div>
   </div>;

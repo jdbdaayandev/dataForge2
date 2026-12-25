@@ -74,7 +74,7 @@ export default function MainLayout() {
     {workspace.persistenceError && <div role="alert" className="px-3 py-2">{workspace.persistenceError}</div>}
     <CommandError/>{preferences.statusBar && <StatusBar session={session.sessions[statusConnectionId ?? ""]} connection={items.find(x=>x.id===statusConnectionId)} activeTab={tabs.find(x=>x.id===active)} tabCount={tabs.length} connectionCount={items.length}/>}
     {dialog === "appearance" && <Settings theme={theme} preferences={preferences} onPreview={setPreview} onClose={()=>{setPreview(null);setDialog(null);}} onApply={(p,t)=>{const previous = localStorage.getItem(STORAGE_KEY); persistTheme(t); try { savePreferences(p); } catch (error) { if (previous === null) localStorage.removeItem(STORAGE_KEY); else localStorage.setItem(STORAGE_KEY, previous); throw error; } setPreferences(p);setTheme(t);setPreview(null);}}/>}
-    <dialog ref={modal} className={`app-dialog${dialog === "palette" ? " palette-dialog" : dialog === "about" ? " df-about-dialog" : ""}`} aria-label={dialog === "palette" ? "Command palette" : dialog === "appearance" ? "Appearance" : "About DataForge"} onCancel={event => { event.preventDefault(); setDialog(null); }}>
+    <dialog ref={modal} className={`app-dialog${dialog === "palette" ? " palette-dialog" : dialog === "about" ? " df-about-dialog" : ""}`} aria-label={dialog === "palette" ? "Command palette" : dialog === "appearance" ? "Appearance" : "About Hexora"} onCancel={event => { event.preventDefault(); setDialog(null); }}>
       {dialog === "palette" ? <CommandPalette close={() => setDialog(null)}/> : <>
         <AboutDataForge/>
       </>}

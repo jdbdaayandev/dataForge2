@@ -1,0 +1,185 @@
+/* Tailwind v4 without Preflight: preserve existing desktop styling. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "./styles/themes.css";
+
+@theme inline {
+  --color-background: var(--app-background);
+  --color-foreground: var(--app-foreground);
+  --color-card: var(--app-surface);
+  --color-card-foreground: var(--app-foreground);
+  --color-popover: var(--app-surface);
+  --color-popover-foreground: var(--app-foreground);
+  --color-primary: var(--app-primary);
+  --color-primary-foreground: #ffffff;
+  --color-secondary: var(--app-secondary);
+  --color-secondary-foreground: var(--app-foreground);
+  --color-muted: var(--app-secondary);
+  --color-muted-foreground: var(--app-muted);
+  --color-accent: var(--app-selection);
+  --color-accent-foreground: var(--app-selection-text);
+  --color-border: var(--app-border);
+  --color-input: var(--app-border);
+  --color-ring: var(--app-primary);
+  --color-destructive: var(--app-danger);
+  --color-sidebar: var(--app-sidebar);
+  --radius-sm: 3px;
+  --radius-md: 5px;
+  --radius-lg: 7px;
+}
+
+
+@layer components {
+* {box-sizing:border-box}
+html,body,#root {width:100%;height:100%;margin:0;overflow:hidden}
+body {font:13px "Inter","Segoe UI",sans-serif;background:var(--app-background);color:var(--app-foreground);-webkit-font-smoothing:antialiased}
+button,input,select {font:inherit;color:inherit}
+button {background:transparent;border:0;cursor:pointer}
+button:disabled {cursor:not-allowed;opacity:.5}
+button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-visible {outline:2px solid var(--app-primary);outline-offset:-2px}
+.app-shell {height:100%;display:flex;flex-direction:column;overflow:hidden;background:var(--app-background)}
+.titlebar {height:32px;flex-shrink:0;display:flex;align-items:center;color:white;background:radial-gradient(ellipse at 10% 10%,#193b76 0,transparent 58%),radial-gradient(ellipse at 100% 95%,#35205e 0,transparent 52%),linear-gradient(135deg,#080e1c,#101d35,#080e1c);border-bottom:1px solid #344c78;user-select:none}
+.title-brand {display:flex;align-items:center;gap:7px;padding:0 10px;height:100%;white-space:nowrap}
+.title-brand img {width:26px;height:26px;object-fit:contain;pointer-events:none}
+.title-brand strong {font-size:15px;letter-spacing:-.35px;pointer-events:none}
+.title-brand strong span {color:#38bdf8}
+.title-brand small {font-size:12px;color:#cbd5e1}
+.studio {font-size:8px;letter-spacing:.25em;color:#cbd5e1;pointer-events:none;font-weight:600}
+.title-drag-space {height:100%;flex:1;min-width:0}
+.window-buttons {display:flex;height:100%}
+.window-buttons button {width:46px;display:grid;place-items:center;color:#cbd5e1}
+.window-buttons button:hover {background:#ffffff1a;color:white}
+.window-buttons .window-close:hover {background:#dc2626}
+.window-error {font-size:11px;color:#fca5a5;padding-right:10px}
+.menu-bar {height:28px;flex-shrink:0;display:flex;align-items:center;padding:0 4px;border-bottom:1px solid var(--app-border);background:var(--app-surface);z-index:10}
+.menu-anchor {position:relative}
+.menu-trigger {height:28px;border-radius:4px;padding:0 12px;font-size:12px}
+.icon-button:hover:not(:disabled) {background:var(--app-secondary)}
+.icon-button.active {color:var(--app-selection-text);background:var(--app-selection)}
+.menu-dropdown {position:absolute;top:26px;left:0;min-width:190px;background:var(--app-surface);border:1px solid var(--app-border);border-radius:5px;padding:4px;box-shadow:0 8px 20px #0004;max-height:calc(100vh - 76px);overflow:auto}
+.menu-dropdown button {justify-content:flex-start;height:auto;display:flex;align-items:center;gap:5px;width:100%;text-align:left;padding:6px 8px;border-radius:3px;font-size:12px;white-space:nowrap}
+.menu-dropdown button:not(:disabled):hover {background:var(--app-secondary)}
+.menu-dropdown button span {width:16px;display:flex;align-items:center}
+.menu-divider {height:1px;background:var(--app-border);margin:4px}
+.menu-label {font-size:10px;color:var(--app-muted);padding:4px 8px;text-transform:uppercase}
+.toolbar {height:52px;flex-shrink:0;display:flex;align-items:center;gap:8px;padding:0 8px;border-bottom:1px solid var(--app-border)}
+.toolbar-groups {display:flex;align-items:center;gap:5px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:thin}
+.toolbar-group {display:flex;align-items:center;gap:2px;flex-shrink:0;padding:0 5px;border-right:1px solid var(--app-border)}
+.toolbar-group:last-child {border-right:0}
+.toolbar-button {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;height:56px;min-width:62px;padding:0 8px;border-radius:5px;white-space:nowrap;font-size:11px}
+.toolbar-button svg {color:var(--app-primary)}
+.toolbar-accessories {display:flex;align-items:center;gap:4px;border-left:1px solid var(--app-border);padding-left:9px}
+.icon-button {height:28px;width:28px;display:grid;place-items:center;border-radius:4px;flex-shrink:0}
+.workspace-layout {display:flex;flex:1;min-height:0;overflow:hidden}
+.sidebar-slot {height:100%;flex-shrink:0;min-width:0}
+.explorer {display:flex;flex-direction:column;height:100%;background:var(--app-sidebar)}
+.explorer-heading {height:40px;flex-shrink:0;border-bottom:1px solid var(--app-border);display:flex;align-items:center;gap:2px;padding:0 10px}
+.explorer-heading h2 {font-size:11px;font-weight:600;letter-spacing:.3px;color:var(--app-muted);flex:1;margin:0}
+.explorer-search {margin:10px;display:flex;align-items:center;gap:7px;padding:0 8px;height:30px;border:1px solid var(--app-border);border-radius:4px;background:var(--app-background);color:var(--app-muted)}
+.explorer-search input {border:0;background:transparent;min-width:0;width:100%;font-size:12px}
+.explorer-empty {flex:1;display:flex;align-items:center;justify-content:center;gap:8px;flex-direction:column;color:var(--app-muted);font-size:12px}
+.explorer-footer {padding:8px 12px;border-top:1px solid var(--app-border);font-size:11px;color:var(--app-muted)}
+.resize-handle {flex-shrink:0;width:4px;background:var(--app-border);cursor:col-resize;touch-action:none}
+.resize-handle:hover,.resize-handle:focus {background:var(--app-primary)}
+.workspace-main {flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.tabs {height:32px;flex-shrink:0;display:flex;align-items:stretch;background:var(--app-surface);border-bottom:1px solid var(--app-border)}
+.home-tab {display:flex;align-items:center;gap:8px;padding:0 16px;min-width:112px;border-top:2px solid var(--app-primary);border-right:1px solid var(--app-border);background:var(--app-background);font-size:12px}
+.home-tab svg {color:var(--app-primary)}
+.home-page {flex:1;min-height:0;overflow:auto;display:grid;place-items:center;padding:32px}
+.home-content {max-width:520px;text-align:center;width:100%}
+.home-icon {display:grid;place-items:center;margin:0 auto 24px;width:80px;height:80px;border-radius:16px;background:color-mix(in srgb,var(--app-primary) 12%,transparent);color:var(--app-primary)}
+.home-content h1 {font-size:24px;font-weight:600;letter-spacing:-.5px;margin:0}
+.home-content p {color:var(--app-muted);margin:9px 0 0;font-size:14px}
+.home-actions {display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:32px}
+.button {display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--app-border);border-radius:5px;padding:8px 12px;font-weight:500;background:var(--app-surface);white-space:nowrap}
+.button:hover:not(:disabled) {background:var(--app-secondary)}
+.button.primary {background:var(--app-primary);color:var(--app-background);border-color:var(--app-primary)}
+.button.primary:hover:not(:disabled) {background:var(--app-primary-hover)}
+.home-content .home-note {border-top:1px solid var(--app-border);max-width:365px;margin:40px auto 0;padding-top:20px;font-size:12px}
+.home-version {display:block;color:var(--app-muted);font-size:11px;margin-top:28px}
+.status-bar {height:24px;flex-shrink:0;display:flex;align-items:center;gap:8px;padding:0 12px;border-top:1px solid var(--app-border);background:var(--app-surface);color:var(--app-muted);font-size:11px;white-space:nowrap}
+.status-dot {width:7px;height:7px;border-radius:50%;background:var(--app-muted)}
+.status-divider {height:12px;width:1px;background:var(--app-border);margin:0 4px}
+.status-spacer {flex:1}
+.app-dialog {min-width:330px;max-width:90vw;padding:22px;border:1px solid var(--app-border);border-radius:8px;background:var(--app-surface);color:var(--app-foreground);box-shadow:0 15px 60px #0006}
+.app-dialog::backdrop {background:#0008}
+.app-dialog h2 {font-size:17px;margin:0 0 15px}
+.app-dialog p {color:var(--app-muted);margin:8px 0}
+.app-dialog label {display:block;color:var(--app-muted);margin-bottom:6px}
+.app-dialog select {width:100%;background:var(--app-background);border:1px solid var(--app-border);padding:8px;border-radius:4px}
+.dialog-actions {display:flex;justify-content:flex-end;margin-top:20px}
+.about-brand {display:flex;gap:10px;align-items:center}
+.about-brand img {width:45px;height:45px;object-fit:contain}
+.about-brand h2 {margin:0}
+::-webkit-scrollbar {width:8px;height:8px}
+::-webkit-scrollbar-thumb {background:var(--app-border);border-radius:4px}
+.menu-dropdown kbd,.command-results kbd {margin-left:auto;color:var(--app-muted);font:11px "Segoe UI",sans-serif;padding-left:12px}
+.toolbar-button:hover:not(:disabled) {background:var(--app-secondary)}
+.palette-dialog {width:480px;padding:0;min-width:0}
+.command-search {display:flex;align-items:center;gap:10px;padding:14px;color:var(--app-muted);border-bottom:1px solid var(--app-border)}
+.command-search input {width:100%;border:0;background:transparent;padding:6px;outline:none}
+.command-results {padding:6px;max-height:300px;overflow:auto}
+.command-results button {justify-content:flex-start;height:auto;display:flex;align-items:center;width:100%;padding:10px;border-radius:4px;text-align:left}
+.command-results button.selected {background:var(--app-selection);color:var(--app-selection-text)}
+.command-results p,.command-hint {padding:10px;color:var(--app-muted);font-size:11px}
+.command-hint {border-top:1px solid var(--app-border)}
+.command-error {display:flex;justify-content:space-between;gap:10px;padding:8px 12px;border-top:1px solid var(--app-border);color:var(--app-foreground)}
+.command-error span {overflow-wrap:anywhere}
+
+}
+
+/* Phase 1.10: scalable interface controls and density. */
+.app-shell .df-button,.app-shell .df-input,.app-shell .df-tab,.app-shell .menu-bar button,.app-shell .explorer-search input {font-size:inherit}
+.app-shell.df-comfortable .df-button:not([data-size=icon]) {min-height:34px}
+.app-shell.df-comfortable .df-input {height:36px}
+.app-shell.df-comfortable .df-tab {padding-inline:16px}
+.app-shell.df-comfortable .explorer button[aria-expanded] {padding-block:9px}
+/* Disable top-level menu button highlights in every state. */
+.menu-bar .menu-trigger,
+.menu-bar .menu-trigger:hover,
+.menu-bar .menu-trigger:active,
+.menu-bar .menu-trigger:focus,
+.menu-bar .menu-trigger.active,
+.menu-bar .menu-trigger[aria-expanded="true"] {
+    background: transparent !important;
+    color: var(--app-foreground) !important;
+    box-shadow: none !important;
+    transform: none !important;
+}
+
+/* DataForge compact application menus: start */
+.app-shell .menu-bar .menu-dropdown {
+  min-width: 150px;
+  width: max-content;
+  padding: 2px;
+  border-radius: 3px;
+}
+.app-shell .menu-bar .menu-dropdown button {
+  box-sizing: border-box;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  width: 100%;
+  height: 24px;
+  min-height: 24px;
+  padding: 0 6px;
+  gap: 4px;
+  border: 0;
+  border-radius: 2px;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.2;
+  text-align: left;
+  background: transparent;
+  box-shadow: none;
+}
+.app-shell .menu-bar .menu-dropdown button:not(:disabled):hover {
+  background: var(--app-secondary);
+  filter: none;
+}
+.app-shell .menu-bar .menu-dropdown button span { width: 14px; flex: 0 0 14px; }
+.app-shell .menu-bar .menu-dropdown button svg { width: 12px; height: 12px; }
+.app-shell .menu-bar .menu-dropdown kbd { font-size: 10px; padding-left: 10px; }
+.app-shell .menu-bar .menu-dropdown kbd:empty { display: none; }
+/* DataForge compact application menus: end */

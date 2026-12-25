@@ -4,7 +4,7 @@ import { useCommands } from '../commands/CommandContext';
 export default function TitleBar() {
   const { enabled, execute } = useCommands();
   return <header className="titlebar" data-tauri-drag-region>
-    <div className="title-brand pointer-events-none"><BrandLogo size={26}/><strong>Data<span>Forge</span></strong><small>Database Management Studio</small></div>
+    <div className="title-brand pointer-events-none"><BrandLogo size={26}/><strong>He<span>x</span>ora</strong></div>
     <div className="title-drag-space" data-tauri-drag-region/>
     <div className="window-buttons">
       <button aria-label="Minimize" disabled={!enabled('window.minimize')} onClick={()=>void execute('window.minimize')}><Minus size={15}/></button>
