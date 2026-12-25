@@ -1,3 +1,4 @@
+import { subscribeMetadataChange } from './metadata-events';
 import ComparisonDialog from '../comparison/ComparisonDialog';
 import {registerToolbarDatabase,selectToolbarTarget} from './toolbar-target';
 import RestoreDialog from '../restore/RestoreDialog';
@@ -35,6 +36,7 @@ export default function Explorer({selected,onSelect,items,onNew,onEdit,onRemove,
  const [exportTarget,setExportTarget]=useState<{connectionId:string;schema:string;table:string}|null>(null);
  const [createFor,setCreateFor]=useState<string|null>(null);
  const [refreshes,setRefreshes]=useState<Record<string,number>>({});
+ useEffect(()=>subscribeMetadataChange(({connectionId,scope})=>{if(scope==='databases')setRefreshes(old=>({...old,[connectionId]:(old[connectionId]??0)+1}));}),[]);
  const query=search.trim().toLowerCase();
  const filtered=items.filter(x=>!query||sessions[x.id]?.state==="connected"||`${x.name} ${x.host} ${x.username}`.toLowerCase().includes(query));
  const openMenu=(item:Connection,x:number,y:number)=>{selectToolbarTarget(null);onSelect(item.id);setMenu({item,x:Math.max(0,Math.min(x,window.innerWidth-204)),y:Math.max(0,Math.min(y,window.innerHeight-310))});};
@@ -89,16 +91,17 @@ function SchemaList({ connectionId, query, refresh }: { connectionId: string; qu
 
     return (
         <div className="df-schema-list" aria-busy={loading}>
-            {loading ? (
+            {loading && (
                 <div className="df-schema-message" role="status">
                     <Loader2 size={12} className="df-session-spinner" /> Loading databases…
                 </div>
-            ) : error ? (
+            )}
+            {error ? (
                 <div className="df-schema-message" role="alert">
                     <span>{error}</span>
                     <button type="button" className="df-schema-retry" onClick={() => setRevision(n => n + 1)}>Retry</button>
                 </div>
-            ) : schemas.length === 0 ? (
+            ) : !loading && schemas.length === 0 ? (
                 <div className="df-schema-message">No visible databases</div>
             ) : schemas.map(schema => (
                 <SchemaNode key={schema.name} schema={schema} connectionId={connectionId} onChanged={()=>setRevision(n=>n+1)} query={query} selected={selectedSchema === schema.name} onSelect={() => setSelectedSchema(schema.name)} />
@@ -266,6 +269,9 @@ function ObjectList({ connectionId, schema, kind, query }: { connectionId: strin
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [revision, setRevision] = useState(0);
+    useEffect(() => subscribeMetadataChange(change => {
+        if (change.connectionId === connectionId && change.scope === 'objects') setRevision(n => n + 1);
+    }), [connectionId]);
     const request = useMetadataRequest<string[]>(JSON.stringify([connectionId, schema, kind, revision]));
     useEffect(() => {
         let cancelled = false;

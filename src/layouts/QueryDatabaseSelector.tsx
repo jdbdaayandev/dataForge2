@@ -1,3 +1,4 @@
+import { subscribeMetadataChange } from '../features/explorer/metadata-events';
 import { useEffect, useState } from 'react';
 import { database, type SchemaMetadata } from '../services/database';
 
@@ -11,6 +12,7 @@ export default function QueryDatabaseSelector({connectionId,connected,value,onCh
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState('');
   const [revision,setRevision]=useState(0);
+  useEffect(()=>subscribeMetadataChange(change=>{if(connected && change.connectionId===connectionId && change.scope==='databases')setRevision(n=>n+1);}),[connectionId,connected]);
   useEffect(()=>{
     let cancelled=false;
     setSchemas([]);setError('');setLoading(false);
