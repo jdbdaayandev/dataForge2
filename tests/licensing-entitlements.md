@@ -1,0 +1,2 @@
+# Phase 14.7
+Run cargo test licensing. Debug builds retain access. Release builds without a trusted key deny sync writes and advanced transfer execution. Basic SQL, CSV export, comparison previews and recovery backup remain available. Backup/restore gating is deferred because recovery uses the same backup engine. Frontend-only exports and other paths are not gated. Never distribute debug builds. Test on disposable data. No production key or activation API yet. Registration backups can be removed after reviewing git diff.

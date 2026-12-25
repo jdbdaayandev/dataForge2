@@ -7,7 +7,7 @@ enum Plan { Community, Professional, Team }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-enum Feature { SqlEditor, TableManagement, BasicGuardian, AdvancedTransfer, BackupRestore, Synchronization, AdvancedGuardian, TeamManagement }
+pub(crate) enum Feature { SqlEditor, TableManagement, BasicGuardian, AdvancedTransfer, BackupRestore, Synchronization, AdvancedGuardian, TeamManagement }
 
 const FEATURES: [Feature; 8] = [Feature::SqlEditor, Feature::TableManagement, Feature::BasicGuardian, Feature::AdvancedTransfer, Feature::BackupRestore, Feature::Synchronization, Feature::AdvancedGuardian, Feature::TeamManagement];
 fn allows(plan: Plan, feature: Feature) -> bool {
@@ -31,7 +31,7 @@ pub struct LicenseStatus {
 }
 fn community_status() -> LicenseStatus {
     let plan = Plan::Community;
-    LicenseStatus { schema_version: 1, plan, state: "unactivated", activation_available: false, enforcement_enabled: false, entitlements: FEATURES.iter().copied().filter(|f| allows(plan, *f)).collect(), expires_at: None, offline_until: None }
+    LicenseStatus { schema_version: 1, plan, state: "unactivated", activation_available: false, enforcement_enabled: !cfg!(debug_assertions), entitlements: FEATURES.iter().copied().filter(|f| allows(plan, *f)).collect(), expires_at: None, offline_until: None }
 }
 // No production key is shipped in this milestone. Never accept a key from IPC.
 fn trusted_key() -> Option<(ed25519_dalek::VerifyingKey, &'static str)> { None }
@@ -57,7 +57,11 @@ fn current_status() -> LicenseStatus {
     let Ok(now) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) else { return unavailable("clockInvalid"); };
     let Ok(device) = device::load_or_create() else { return unavailable("unavailable"); };
     match storage::load_authenticated(&key, key_id, &device.device_id) {
-        Ok(Some(claims)) => lifecycle(claims, now.as_secs()),
+        Ok(Some(claims)) => match clock::observe(now.as_secs()) {
+            Ok(effective_now) => lifecycle(claims, effective_now),
+            Err(clock::ClockError::Rollback) => unavailable("clockInvalid"),
+            Err(clock::ClockError::Unavailable) => unavailable("revalidationRequired"),
+        },
         Ok(None) => community_status(),
         Err(_) => unavailable("unavailable"),
     }
@@ -74,7 +78,7 @@ mod tests {
     #[test] fn community_cannot_claim_paid_features() { assert!(!allows(Plan::Community, Feature::Synchronization)); }
     #[test] fn professional_has_sync_not_team() { assert!(allows(Plan::Professional, Feature::Synchronization)); assert!(!allows(Plan::Professional, Feature::TeamManagement)); }
     #[test] fn team_has_all() { assert!(FEATURES.iter().all(|f| allows(Plan::Team, *f))); }
-    #[test] fn default_is_unactivated() { let s = community_status(); assert_eq!(s.plan, Plan::Community); assert!(!s.activation_available); assert!(!s.enforcement_enabled); }
+    #[test] fn default_is_unactivated() { let s = community_status(); assert_eq!(s.plan, Plan::Community); assert!(!s.activation_available); assert_eq!(s.enforcement_enabled, !cfg!(debug_assertions)); }
 }
 
 pub(crate) mod device;
@@ -82,3 +86,8 @@ pub(crate) mod device;
 mod signature;
 
 mod storage;
+
+mod entitlement;
+pub(crate) use entitlement::require;
+
+mod clock;

@@ -28,6 +28,8 @@ struct Partial(PathBuf);
 impl Drop for Partial {fn drop(&mut self){let _=std::fs::remove_file(&self.0);}}
 fn write(w:&mut impl Write,bytes:&mut u64,s:&str)->Result<(),String>{w.write_all(s.as_bytes()).map_err(err)?;*bytes+=s.len() as u64;Ok(())}
 pub async fn export(app:AppHandle,input:TextInput)->Result<TextProgress,String>{
+    crate::licensing::require(crate::licensing::Feature::AdvancedTransfer).await?;
+
     if input.columns.is_empty()||input.columns.len()>4096{return Err("Select 1–4096 columns".into());}
     let mut seen=std::collections::HashSet::new();
     if input.columns.iter().any(|c|!seen.insert(c.to_lowercase())){return Err("Duplicate columns".into());}

@@ -22,6 +22,8 @@ fn columns(r:&mut csv::Reader<Limited>,headers:bool)->Result<Vec<String>,String>
 pub async fn preview(s:Source)->Result<Preview,String>{tokio::task::spawn_blocking(move||{let(mut r,_)=reader(&s)?;let columns=columns(&mut r,s.headers)?;let mut rows=Vec::new();for rec in r.records().take(100){let rec=rec.map_err(|e|e.to_string())?;rows.push(rec.iter().map(|v|v.chars().take(1000).collect()).collect());}Ok(Preview{columns,rows,note:"Streaming preview; sample values may be shortened. Empty fields remain empty strings.".into()})}).await.map_err(|e|e.to_string())?}
 fn ident(s:&str)->Result<String,String>{if s.is_empty()||s.chars().count()>64||s.chars().any(char::is_control){return Err("Invalid identifier".into())}Ok(format!("`{}`",s.replace('`',"``")))}
 pub async fn run(app:tauri::AppHandle,input:Input)->Result<Progress,String>{
+    crate::licensing::require(crate::licensing::Feature::AdvancedTransfer).await?;
+
  let flag=Arc::new(AtomicBool::new(false));{let mut j=jobs().lock().map_err(|_|"Job registry unavailable")?;if j.contains_key(&input.job_id){return Err("Duplicate job".into())}j.insert(input.job_id.clone(),flag.clone());}let _guard=Guard(input.job_id.clone());
  let width=input.columns.len();if width==0||width>512||width!=input.indices.len()||input.columns.iter().collect::<HashSet<_>>().len()!=width||input.indices.iter().collect::<HashSet<_>>().len()!=width||input.indices.iter().any(|i|*i>=input.expected_columns.len()){return Err("Invalid mapping".into())}
  let table=format!("{}.{}",ident(&input.database)?,ident(&input.table)?);let cols=input.columns.iter().map(|s|ident(s)).collect::<Result<Vec<_>,_>>()?.join(",");

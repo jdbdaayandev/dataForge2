@@ -62,6 +62,8 @@ fn manifest(z:&mut ZipWriter<File>,n:u32)->Result<(),String>{
     part(z,"[Content_Types].xml",&types)?;part(z,"_rels/.rels",&format!("<Relationships xmlns=\"{PKG}\"><Relationship Id=\"rId1\" Type=\"{REL}/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>"))?;part(z,"xl/workbook.xml",&workbook)?;part(z,"xl/_rels/workbook.xml.rels",&rels)
 }
 pub async fn export(app:AppHandle,input:XlsxInput)->Result<XlsxProgress,String>{
+    crate::licensing::require(crate::licensing::Feature::AdvancedTransfer).await?;
+
     if input.columns.is_empty()||input.columns.len()>16384{return Err("Select 1–16384 columns".into());}
     let columns=input.columns.iter().map(|c|quote(c)).collect::<Result<Vec<_>,_>>()?;
     let sql=format!("SELECT {} FROM {}.{}",columns.join(", "),quote(&input.database)?,quote(&input.table)?);

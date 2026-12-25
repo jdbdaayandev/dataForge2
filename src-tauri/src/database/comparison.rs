@@ -146,6 +146,8 @@ fn safe_create(table:&str, target:&str, definition:&str)->Result<String,String>{
 }
 #[tauri::command]
 pub async fn comparison_sync_create(input:SyncInput)->Result<SyncOutcome,String>{
+    crate::licensing::require(crate::licensing::Feature::Synchronization).await?;
+
     validate(&input.source)?;validate(&input.target)?;
     if input.source.connection_id==input.target.connection_id && input.source.database==input.target.database{return Err("Select different endpoints".into());}
     if ["mysql","sys","information_schema","performance_schema"].iter().any(|s|input.target.database.eq_ignore_ascii_case(s)){return Err("System database is protected".into());}
@@ -266,6 +268,8 @@ async fn sync_hash(conn:&mut sqlx::MySqlConnection, name:&str,pk:&str,parts:&str
 }
 #[tauri::command]
 pub async fn comparison_sync_data(input:DataSyncInput)->Result<DataSyncOutcome,String>{
+    crate::licensing::require(crate::licensing::Feature::Synchronization).await?;
+
  validate(&input.source)?;validate(&input.target)?;
  if input.source.connection_id==input.target.connection_id&&input.source.database==input.target.database{return Err("Select distinct endpoints".into());}
  if ["mysql","sys","information_schema","performance_schema"].iter().any(|x|input.target.database.eq_ignore_ascii_case(x)){return Err("Protected database".into());}

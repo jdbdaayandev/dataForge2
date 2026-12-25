@@ -10,6 +10,8 @@ pub struct ImportInput { connection_id:String, database:String, table:String, co
 pub struct ImportProgress { job_id:String, processed:usize, total:usize }
 fn ident(s:&str)->Result<String,String>{if s.is_empty()||s.chars().count()>64||s.chars().any(char::is_control){return Err("Invalid identifier".into())} Ok(format!("`{}`",s.replace('`',"``")))}
 pub async fn run(app:tauri::AppHandle,input:ImportInput)->Result<ImportProgress,String>{
+    crate::licensing::require(crate::licensing::Feature::AdvancedTransfer).await?;
+
  let width=input.columns.len(); let total=input.rows.len();
  if width==0||width>512||total==0||total>100000||input.rows.iter().any(|r|r.len()!=width){return Err("Invalid import dimensions".into())}
  if input.columns.iter().collect::<HashSet<_>>().len()!=width{return Err("Duplicate columns".into())}
