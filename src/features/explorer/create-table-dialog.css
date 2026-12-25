@@ -1,0 +1,32 @@
+.df-create-table-form{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;font-size:11px;color:var(--app-foreground)}
+.df-create-table-context{display:flex;align-items:center;gap:16px;padding:8px 10px;border-bottom:1px solid var(--app-border)}
+.df-create-table-schema{color:var(--app-muted);overflow:hidden;text-overflow:ellipsis;max-width:35%}
+.df-create-table-context label{display:flex;align-items:center;gap:8px;min-width:0}
+.df-create-table-context input{width:240px;max-width:35vw}
+.df-create-table-tabs{display:flex;gap:0;flex:none;overflow-x:auto;border-bottom:1px solid var(--app-border);padding:0 8px}
+.df-create-table-tabs .df-button{height:30px;border:0;border-radius:0;padding:0 14px;border-bottom:2px solid transparent}
+.df-create-table-tabs [aria-selected=true]{border-bottom-color:var(--app-primary);color:var(--app-primary);font-weight:600}
+.df-create-table-grid{display:flex;flex:1;min-height:0;min-width:0}
+.df-create-table-grid[hidden]{display:none}
+.df-create-table-grid .df-designer{width:100%;min-width:0;color:var(--app-foreground)}
+.df-create-table-grid .df-designer-scroll{min-height:0;overflow:auto;background:var(--app-background)}
+.df-create-table-grid .df-designer-toolbar{padding:5px 8px;gap:4px}
+.df-create-table-grid .df-designer table{border-collapse:separate;border-spacing:0;min-width:1510px}
+.df-create-table-grid .df-designer th,.df-create-table-grid .df-designer td{padding:2px 4px;border-right:1px solid var(--app-border);height:29px;box-sizing:border-box}
+.df-create-table-grid .df-designer th{height:26px;font-weight:500;background:var(--app-surface)}
+.df-create-table-grid .df-designer th:nth-child(1){width:32px}
+.df-create-table-grid .df-designer th:nth-child(2){width:160px}
+.df-create-table-grid .df-designer th:nth-child(3){width:130px}
+.df-create-table-grid .df-designer th:nth-child(4){width:110px}
+.df-create-table-grid .df-designer th:nth-child(n+5):nth-child(-n+10){width:65px}
+.df-create-table-grid .df-designer th:nth-child(13){width:85px}
+.df-create-table-grid .df-designer th:nth-child(-n+2),.df-create-table-grid .df-designer td:nth-child(-n+2){position:sticky;background:var(--app-surface);z-index:1;left:0}
+.df-create-table-grid .df-designer th:nth-child(2),.df-create-table-grid .df-designer td:nth-child(2){left:32px}
+.df-create-table-grid .df-designer th:nth-child(-n+2){z-index:3}
+.df-create-table-grid .df-designer tr[data-selected=true] td:nth-child(-n+2){background:var(--app-selection,var(--app-surface))}
+.df-create-table-grid .df-designer td .df-input{border-color:transparent;background:transparent}
+.df-create-table-grid .df-designer td .df-input:focus{background:var(--app-background);border-color:var(--app-primary)}
+.df-create-table-placeholder{flex:1;padding:16px;color:var(--app-muted)}
+.df-create-table-preview{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.df-create-table-preview>.df-sql-editor{flex:1;min-height:0;height:100%;width:100%}
+.df-create-table-validation,.df-create-table-form>[role=alert]{flex:none;margin:0;padding:6px 10px;border-top:1px solid var(--app-border);font-size:11px;overflow-wrap:anywhere;color:var(--app-muted)}

@@ -1,0 +1,13 @@
+.df-designer table{min-width:1700px;table-layout:fixed}
+.df-designer th:nth-child(1){width:36px}
+.df-designer th:nth-child(2){width:170px}
+.df-designer th:nth-child(3){width:135px}
+.df-designer th:nth-child(4){width:125px}
+.df-designer th:nth-child(n+5):nth-child(-n+10){width:90px}
+.df-designer th:nth-child(11){width:175px}
+.df-designer th:nth-child(12){width:160px}
+.df-designer th:nth-child(13){width:145px}
+.df-designer th:nth-child(14){width:220px}
+.df-designer td:nth-child(n+5):nth-child(-n+10),.df-designer td:nth-child(13){text-align:center}
+.df-designer th{white-space:nowrap}
+.df-designer-scroll{min-width:0;overflow:auto}

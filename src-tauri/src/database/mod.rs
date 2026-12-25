@@ -153,3 +153,55 @@ mod mutation;
 pub async fn database_mysql_save_rows(input: mutation::Input) -> Result<(), String> {
     mutation::save(input).await
 }
+
+mod transfer;
+
+
+#[tauri::command]
+pub fn database_transfer_validate(input: transfer::TransferPlan) -> Result<transfer::TransferPreview, String> {
+    transfer::database_transfer_validate(input)
+}
+
+mod xlsx_export;
+
+#[tauri::command]
+pub async fn database_xlsx_export(app: tauri::AppHandle, input: xlsx_export::XlsxInput) -> Result<xlsx_export::XlsxProgress, String> { xlsx_export::export(app,input).await }
+
+mod text_export;
+
+#[tauri::command]
+pub async fn database_text_export(app: tauri::AppHandle, input: text_export::TextInput) -> Result<text_export::TextProgress, String> { text_export::export(app,input).await }
+
+#[tauri::command]
+pub fn database_export_open_folder(destination: String) -> Result<(), String> {
+    let folder = std::path::Path::new(&destination);
+    if !folder.is_absolute() || !folder.is_dir() { return Err("Destination folder is unavailable".into()); }
+    let folder = std::fs::canonicalize(folder).map_err(|e| e.to_string())?;
+    #[cfg(target_os = "windows")]
+    let mut command = std::process::Command::new("explorer.exe");
+    #[cfg(target_os = "macos")]
+    let mut command = std::process::Command::new("open");
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    let mut command = std::process::Command::new("xdg-open");
+    command.arg(folder).spawn().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+mod batch_import;
+
+#[tauri::command]
+pub async fn database_batch_import(app: tauri::AppHandle, input: batch_import::ImportInput) -> Result<batch_import::ImportProgress, String> { batch_import::run(app,input).await }
+
+mod stream_import;
+
+#[tauri::command]
+pub async fn database_stream_pick() -> Result<Option<String>,String> { stream_import::pick().await }
+
+#[tauri::command]
+pub async fn database_stream_preview(source: stream_import::Source) -> Result<stream_import::Preview,String> { stream_import::preview(source).await }
+
+#[tauri::command]
+pub async fn database_stream_import(app:tauri::AppHandle,input:stream_import::Input) -> Result<stream_import::Progress,String> { stream_import::run(app,input).await }
+
+#[tauri::command]
+pub fn database_stream_cancel(job_id:String) -> Result<bool,String> { stream_import::cancel(job_id) }

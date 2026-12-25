@@ -16,7 +16,18 @@ export function parseTableMetadata(fields: QueryResult, indexes: QueryResult): T
     function value(result: QueryResult, row: QueryResult['rows'][number], name: string): string | null {
         const i = result.columns.findIndex(c => c.name.toLowerCase() === name.toLowerCase());
         const cell = row[i];
-        if (!cell || cell.kind === 'hex') throw new Error(`Invalid metadata field: ${name}`);
+        if (!cell) throw new Error(`Invalid metadata field: ${name}`);
+        // SHOW metadata can be reported with binary collation on newer servers.
+        // Decode only metadata, never actual binary table values.
+        if (cell.kind === 'hex') {
+            if (!/^(?:[0-9a-f]{2})*$/i.test(cell.value)) throw new Error(`Invalid metadata field: ${name}`);
+            try {
+                const bytes = Uint8Array.from(cell.value.match(/../g) ?? [], pair => parseInt(pair, 16));
+                return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+            } catch {
+                throw new Error(`Invalid metadata encoding: ${name}`);
+            }
+        }
         return cell.kind === 'null' ? null : cell.value;
     }
     function required(result: QueryResult, row: QueryResult['rows'][number], name: string): string {

@@ -34,8 +34,8 @@ export default function TableDataWorkspace({ tab, connected }: { tab: ObjectTab;
         pending.current = null;
         if (id) void cancelQuery(id).catch(() => {});
     }, []);
-    useEffect(() => { if(connected && !getTableDraft(tab.id)) void load(1, 1000, false); }, [tab.id, connected]);
-    async function load(page = 1, limit = 1000, count = false, refreshMetadata = false, nextView = view) {
+    useEffect(() => { if(connected && !getTableDraft(tab.id)) void load(1, 1000, true); }, [tab.id, connected]);
+    async function load(page = 1, limit = 1000, count = true, refreshMetadata = false, nextView = view) {
         if (savingTables.has(tab.id) || inserting || pending.current || !connected || getTableDraft(tab.id)) return;
         const id = crypto.randomUUID();
         pending.current = id;
@@ -45,7 +45,8 @@ export default function TableDataWorkspace({ tab, connected }: { tab: ObjectTab;
             const schema = !metadata || refreshMetadata ? await loadTableMetadata(tab, id, active) : metadata;
             if (!active()) return;
             setMetadata(schema);
-            const data = await loadTablePage(tab, id, page, limit, count, active, schema, nextView);
+            const knownTotal = !count && !refreshMetadata && nextView === view ? result?.total ?? null : null;
+            const data = await loadTablePage(tab, id, page, limit, count || knownTotal === null, active, schema, nextView, knownTotal);
             if (pending.current === id) { setResult(data); setView(nextView); }
         } catch (e) {
             if (pending.current === id) setError(parseQueryError(e).message);
@@ -137,7 +138,7 @@ export default function TableDataWorkspace({ tab, connected }: { tab: ObjectTab;
     return <section className="df-table-data" aria-label={`Table data: ${tab.name}`}>
         <div className="df-table-data-toolbar">
             <Table2 size={14}/><strong>{tab.name}</strong>
-            <Button size="compact" variant="outline" type="button" disabled={busy || saving || inserting || !!draft || !connected} onClick={() => void load(result?.page ?? 1, result?.limit ?? 1000, result?.total != null, true)}><RefreshCw size={13}/>Refresh</Button>
+            <Button size="compact" variant="outline" type="button" disabled={busy || saving || inserting || !!draft || !connected} onClick={() => void load(result?.page ?? 1, result?.limit ?? 1000, true, true)}><RefreshCw size={13}/>Refresh</Button>
             <Button size="compact" variant="outline" type="button" disabled={!busy} onClick={() => void stop()}><Square size={12}/>Stop</Button>
             <Button size="compact" variant="outline" type="button" disabled={!metadata} aria-expanded={showFilter} onClick={()=>setShowFilter(v=>!v)}>Filter / Sort ({view.filters.length})</Button>
             <Button size="compact" variant="outline" type="button" aria-expanded={showMetadata} disabled={!metadata} onClick={() => setShowMetadata(v => !v)}><Columns3 size={13}/>Columns</Button>
@@ -153,6 +154,6 @@ export default function TableDataWorkspace({ tab, connected }: { tab: ObjectTab;
         {error && <div role="alert" className="df-table-data-message">{error}</div>}
         {busy && <div role="status" className="df-table-data-message">Loading table data…</div>}
         {showMetadata && metadata && <div className="df-table-metadata"><table><thead><tr><th>Column</th><th>Type</th><th>Nullable</th><th>Default (reported)</th><th>Extra</th></tr></thead><tbody>{metadata.columns.map(c => <tr key={c.name}><td>{metadata.primaryKey.includes(c.name) && <KeyRound size={11} aria-label="Primary key"/>} {c.name}</td><td>{c.dataType}</td><td>{c.nullable ? 'Yes' : 'No'}</td><td>{c.defaultValue === null ? 'NULL / unspecified' : c.defaultValue}</td><td>{c.extra || '—'}</td></tr>)}</tbody></table></div>}
-        {result ? <div className="df-result-grid-pane"><QueryResultGrid result={result} busy={busy || saving || inserting} paginationLocked={!!draft || inserting || saving} onDeleteRows={connected && metadata?.primaryKey.length ? stageDelete : undefined} onUndoDelete={undoDelete} isDeleted={row=>!!draft?.deleted?.has(result.rows.indexOf(row))} onEdit={connected && metadata?.primaryKey.length ? edit : undefined} isModified={(row,col)=>!!draft?.changed.has(`${result.rows.indexOf(row)}:${col}`)} onServerPage={(page, limit, count) => void load(page, limit, count)}/></div> : !busy && !error && <div className="df-table-data-message">No data loaded. Click Refresh to retry.</div>}
+        {result ? <div className="df-result-grid-pane"><QueryResultGrid result={result} busy={busy || saving || inserting} paginationLocked={!!draft || inserting || saving} onDeleteRows={connected && metadata?.primaryKey.length ? stageDelete : undefined} onUndoDelete={undoDelete} isDeleted={row=>!!draft?.deleted?.has(result.rows.indexOf(row))} onEdit={connected && metadata?.primaryKey.length ? edit : undefined} isModified={(row,col)=>!!draft?.changed.has(`${result.rows.indexOf(row)}:${col}`)} onServerPage={(page, limit, count) => void load(page, limit, count && page === result.page && limit === result.limit)}/></div> : !busy && !error && <div className="df-table-data-message">No data loaded. Click Refresh to retry.</div>}
     </section>;
 }

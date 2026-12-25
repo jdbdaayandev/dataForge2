@@ -20,14 +20,14 @@ export async function loadTableMetadata(tab: ObjectTab, requestId: string, activ
     return parseTableMetadata(fields, indexes);
 }
 
-export async function loadTablePage(tab: ObjectTab, requestId: string, page: number, limit: number, count: boolean, active: () => boolean, metadata: TableMetadata, view: TableView = emptyView()) {
+export async function loadTablePage(tab: ObjectTab, requestId: string, page: number, limit: number, count: boolean, active: () => boolean, metadata: TableMetadata, view: TableView = emptyView(), knownTotal: number | null = null) {
     if (tab.objectKind !== 'Tables') throw new Error('Only tables can be browsed here.');
     if (!Number.isSafeInteger(page) || page < 1 || page > 4294967295 || ![100, 500, 1000].includes(limit)) throw new Error('Invalid pagination.');
     const table = `${quoteTableIdentifier(tab.database)}.${quoteTableIdentifier(tab.name)}`;
     const input = { connectionId: tab.connectionId, database: tab.database, requestId, timeoutSeconds: 60 };
     // Explicit LIMIT works with quoted identifiers without changing the generic SQL parser.
     const {where, order} = buildTableClauses(view, metadata, quoteTableIdentifier);
-    let total: number | null = null;
+    let total: number | null = knownTotal;
     if (count) {
         const counted = await executeQuery({ ...input, sql: `SELECT COUNT(*) AS total FROM ${table}${where}` });
         const cell = counted.rows[0]?.[0];

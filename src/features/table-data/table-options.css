@@ -1,0 +1,1 @@
+.df-table-options{display:grid;grid-template-columns:140px minmax(160px,420px);align-content:start;align-items:center;gap:8px 12px;padding:16px;overflow:auto;flex:1;min-height:0;font-size:11px}.df-table-options p{grid-column:1/-1;margin:4px 0;color:var(--app-text-muted)}.df-table-options label{font-size:11px}

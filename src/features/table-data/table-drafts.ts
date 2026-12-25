@@ -11,3 +11,7 @@ export function putTableDraft(id: string, draft: TableDraft) { if (draft.changed
 export function discardTableDraft(id: string) { drafts.delete(id); }
 export function confirmTableDiscard(ids: string[]) { if(ids.some(id=>savingTables.has(id))) {window.alert('Wait for the save to finish.');return false;} if(ids.some(id=>uncertainTables.has(id))) {return window.confirm('Transaction outcome unknown. Verify database records before closing. Discard local changes?');} return !ids.some(hasTableDraft) || window.confirm('Discard staged table edits? No changes have been saved to the database.'); }
 export function sameCell(a: QueryCell, b: QueryCell) { return a.kind === b.kind && (a.kind === 'null' || (b.kind !== 'null' && a.value === b.value)); }
+export function databaseHasPendingWork(connectionId: string, database: string) {
+    const prefix = `object:${JSON.stringify([connectionId,database]).slice(0,-1)},`;
+    return [...drafts.keys(), ...savingTables, ...uncertainTables].some(id=>id.startsWith(prefix));
+}

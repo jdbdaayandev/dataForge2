@@ -9,3 +9,4 @@ export * from './Progress';
 export * from './Spinner';
 export * from './Dialog';
 export * from './ConfirmDialog';
+export * from './SearchableSelect';

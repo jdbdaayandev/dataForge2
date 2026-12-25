@@ -1,0 +1,5 @@
+.df-schema-preview-toolbar,.df-schema-preview-summary{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--app-border);flex-wrap:wrap;flex:none;font-size:11px}
+.df-schema-preview-spacer{flex:1}
+.df-schema-preview-summary{max-height:100px;overflow:auto;color:var(--app-muted)}
+.df-schema-preview-summary span{padding:3px 6px;border:1px solid var(--app-border);border-radius:3px;overflow-wrap:anywhere}
+.df-schema-preview-warning{padding:8px 10px;border-bottom:1px solid var(--app-border);border-left:3px solid #d97706;overflow-wrap:anywhere;max-height:100px;overflow:auto;flex:none}

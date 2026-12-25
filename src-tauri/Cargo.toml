@@ -26,6 +26,9 @@ sqlx = { version = "0.8", default-features = false, features = ["mysql", "runtim
 tokio = { version = "1", features = ["macros", "sync", "time"] }
 keyring = { version = "3", default-features = false, features = ["windows-native"] }
 futures-util = "0.3"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+csv = "1"
+rfd = "0.15"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
