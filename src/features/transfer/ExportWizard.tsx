@@ -12,6 +12,7 @@ import './export-wizard.css';
 import { TransferLayout, TransferMetrics, FormatIcon } from './TransferLayout';
 
 const steps = ['Format', 'Tables', 'Columns', 'Destination', 'Review'];
+import {exportFolder} from '../workspace/workspace.service';
 const formats: {value: TransferFormat; label: string; description: string}[] = [
     {value:'csv',label:'CSV',description:'Delimited text'},
     {value:'xlsx',label:'Excel',description:'Excel workbook'},
@@ -28,6 +29,7 @@ export default function ExportWizard({connectionId, schema, table, onClose}: {
     const [columns,setColumns]=useState<Record<string,string[]>>({});
     const [chosen,setChosen]=useState<Record<string,string[]>>({});
     const [destination,setDestination]=useState('');
+    useEffect(()=>{let active=true;exportFolder(format).then(p=>{if(active)setDestination(old=>old||p);}).catch(console.error);return()=>{active=false;};},[format]);
     const [headers,setHeaders]=useState(true);
     const [busy,setBusy]=useState(false);
     const [error,setError]=useState('');
@@ -101,7 +103,7 @@ export default function ExportWizard({connectionId, schema, table, onClose}: {
         }else setStep(s=>s+1);
     }
     const canNext=!busy&&(step!==1||selected.length>0)&&(step!==2||selected.every(t=>!!chosen[t]?.length))&&(step!==3||!!destination.trim());
-    return <Dialog open size="wide" title="Export Wizard" onClose={close} footer={executing?<><Button disabled={stopping} onClick={()=>{cancel.current=true;setStopping(true);}}>{stopping?"Stopping after current table…":"Stop after current table"}</Button><Button disabled>Exporting…</Button></>:summary?<><Button onClick={()=>void openFolder()}><FolderOpen size={14}/>Open Folder</Button><Button variant="primary" onClick={close}>Finish</Button></>:<>
+    return <Dialog open size="wide" title="Export Data" onClose={close} footer={executing?<><Button disabled={stopping} onClick={()=>{cancel.current=true;setStopping(true);}}>{stopping?"Stopping after current table…":"Stop after current table"}</Button><Button disabled>Exporting…</Button></>:summary?<><Button onClick={()=>void openFolder()}><FolderOpen size={14}/>Open Folder</Button><Button variant="primary" onClick={close}>Finish</Button></>:<>
         <Button onClick={close} disabled={busy}>Cancel</Button>
         <Button disabled={step===0||busy||!!summary} onClick={()=>{setError('');setReady(false);setStep(s=>s-1);}}>Back</Button>
         {step<4?<Button variant="primary" disabled={!canNext} onClick={()=>void next()}>Next</Button>:<Button variant="primary" disabled={!ready||busy||!!summary} onClick={()=>void startExport()}>{busy?'Exporting…':'Export'}</Button>}
@@ -118,7 +120,7 @@ export default function ExportWizard({connectionId, schema, table, onClose}: {
                     {summary.failure&&<p role="alert">{summary.failure}. Check the destination before retrying.</p>}
                     {folderError&&<p role="alert">{folderError}</p>}
                 </div>:<>
-                {step===0&&<><h3>Select export format</h3><div className="df-export-formats">{formats.map(f=><Button key={f.value} aria-pressed={format===f.value} variant={format===f.value?'primary':'outline'} onClick={()=>setFormat(f.value)}><FormatIcon format={f.value}/><span><strong>{f.label}</strong><small>{f.description}</small></span></Button>)}</div></>}
+                {step===0&&<><h3>Select export format</h3><div className="df-export-formats">{formats.map(f=><Button key={f.value} aria-pressed={format===f.value} variant={format===f.value?'primary':'outline'} onClick={()=>{setDestination('');setFormat(f.value);}}><FormatIcon format={f.value}/><span><strong>{f.label}</strong><small>{f.description}</small></span></Button>)}</div></>}
                 {step===1&&<><h3>Select tables</h3><div className="df-export-actions"><Button size="compact" onClick={()=>setSelected([...tables])} disabled={busy}>Select all</Button><Button size="compact" onClick={()=>setSelected([])} disabled={busy}>Clear</Button><span>{selected.length} selected</span></div><div className="df-export-list">{tables.map(t=><div key={t}><Checkbox size="compact" label={t} checked={selected.includes(t)} disabled={busy} onChange={e=>toggleTable(t,e.target.checked)}/></div>)}</div></>}
                 {step===2&&<><h3>Select columns</h3><div className="df-export-list">{selected.map(t=><section key={t}><strong>{t}</strong>{columns[t]?.map(c=><div key={c}><Checkbox size="compact" label={c} checked={chosen[t]?.includes(c)??false} onChange={e=>{const checked=e.target.checked;setChosen(old=>({...old,[t]:checked?[...(old[t]??[]),c]:(old[t]??[]).filter(x=>x!==c)}));}}/></div>)}</section>)}</div></>}
                 {step===3&&<><h3>Destination and options</h3><label>Destination folder (absolute path)<Input value={destination} onChange={e=>setDestination(e.target.value)} placeholder="C:\\Exports"/></label>{(format==='csv'||format==='xlsx')&&<Checkbox label="Include column headers" checked={headers} onChange={e=>setHeaders(e.target.checked)}/>}<p>Export files use table names encoded as hexadecimal to avoid unsafe filenames. Existing files are never overwritten.</p></>}

@@ -1,3 +1,4 @@
+import {invoke} from '@tauri-apps/api/core';
 import type { QueryCell, QueryResult } from './query.service';
 export type ExportFormat = 'csv' | 'xlsx' | 'json';
 export function exportValue(cell?: QueryCell): string | null {
@@ -24,6 +25,6 @@ export async function saveResult(format: ExportFormat, name: string, data: Retur
     } else if(format==='json') {
         blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
     } else blob=new Blob([makeCsv(data,headers,delimiter,safe)],{type:'text/csv;charset=utf-8'});
-    const url=URL.createObjectURL(blob);
-    try {const a=document.createElement('a');a.href=url;a.download=`${name.replace(/[^a-zA-Z0-9_. -]/g,'_').trim()||'dataforge-results'}.${format}`;document.body.appendChild(a);a.click();a.remove();} finally {setTimeout(()=>URL.revokeObjectURL(url),30000);}
+    if(blob.size>32*1024*1024)throw Error('Use Export Data for results above 32 MiB');
+    return invoke<string>('workspace_save_result',{format,name,bytes:Array.from(new Uint8Array(await blob.arrayBuffer()))});
 }

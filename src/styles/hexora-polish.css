@@ -1,0 +1,54 @@
+/* Hexora 10.7.2 — additive visual layer; existing theme IDs remain intact. */
+:root {
+ --hex-chrome: color-mix(in srgb,var(--app-surface) 85%,var(--app-secondary));
+ --hex-raised: color-mix(in srgb,var(--app-surface) 76%,var(--app-secondary));
+ --hex-line: color-mix(in srgb,var(--app-border) 85%,var(--app-muted));
+ --hex-stripe: color-mix(in srgb,var(--app-background) 94%,var(--app-primary));
+ --hex-hover: color-mix(in srgb,var(--app-surface) 86%,var(--app-primary));
+ --hex-shadow: 0 8px 24px #0003;
+ --hex-accent: var(--app-primary);
+}
+:root[data-theme=dark] {--hex-chrome:#192333;--hex-raised:#202d40;--hex-accent:#38bdf8;}
+:root[data-theme=graphite] {--hex-chrome:#303238;--hex-raised:#383b42;--hex-accent:#a5b4fc;}
+:root[data-theme=light] {--hex-chrome:#edf2f8;--hex-raised:#e4ebf5;--hex-accent:#2563eb;}
+:root[data-theme=amoled] {--hex-chrome:#11151a;--hex-raised:#181e24;--hex-accent:#22d3ee;}
+:root .app-shell .titlebar {background:linear-gradient(110deg,var(--hex-chrome),var(--app-sidebar));color:var(--app-foreground);border-bottom:1px solid var(--hex-line);}
+:root .title-brand strong span {color:var(--hex-accent);}
+:root .title-brand small,:root .titlebar .studio,:root .titlebar .window-buttons button {color:var(--app-muted);}
+:root .titlebar .window-buttons button:hover {color:var(--app-foreground);background:var(--hex-hover);}
+:root .titlebar .window-buttons .window-close:hover {background:#b91c1c;color:white;}
+:root .app-shell .menu-bar {background:var(--hex-chrome);}
+:root .app-shell .menu-trigger:hover,:root .app-shell .menu-trigger.active {background:transparent;color:var(--app-foreground);}
+:root .app-shell .toolbar {background:linear-gradient(180deg,var(--app-surface),var(--hex-chrome));}
+:root .app-shell .toolbar-group {border-color:var(--hex-line);}
+:root .app-shell .toolbar-button svg {color:var(--hex-accent);stroke-width:1.7;}
+:root .app-shell .toolbar-button:hover:not(:disabled) {background:var(--hex-hover);box-shadow:inset 0 0 0 1px var(--app-border);}
+:root .app-shell .explorer-heading {background:var(--hex-chrome);}
+:root .app-shell .explorer-search {box-shadow:inset 0 1px 2px #0001;}
+:root .app-shell .explorer .df-explorer-row.is-selected {box-shadow:inset 2px 0 var(--hex-accent);}
+:root .app-shell .explorer .df-tree-toggle:hover,:root .app-shell .explorer .df-explorer-row:hover:not(.is-selected) {background:var(--hex-hover);}
+:root .app-shell .df-tabbar-shell {background:var(--hex-chrome);}
+:root .app-shell .df-tab-group[data-active=true] {background:var(--app-background);box-shadow:inset 0 2px var(--hex-accent);}
+:root .app-shell .df-tab[aria-selected=true] {border-top-color:var(--hex-accent);font-weight:600;}
+:root .app-shell .status-bar {background:var(--hex-chrome);}
+:root .app-shell .status-dot {box-shadow:0 0 0 2px color-mix(in srgb,currentColor 12%,transparent);}
+:root :is(.menu-dropdown,.df-explorer-context,.df-tab-menu,.df-compact-menu) {background:var(--app-surface);border-color:var(--hex-line);box-shadow:var(--hex-shadow);}
+:root :is(.menu-dropdown button,.df-explorer-context-item,.df-tab-menu button):hover:not(:disabled) {background:var(--hex-hover);}
+:root :is(.df-dialog,.df-settings) {border-color:var(--hex-line);box-shadow:0 18px 60px #0005;}
+:root :is(.df-dialog-header,.df-dialog-footer,.df-settings>header,.df-settings>footer) {background:var(--hex-chrome);}
+:root .df-button:not([data-variant=ghost]):not([data-variant=primary]):not([data-variant=danger]) {border-color:var(--app-border);}
+:root .df-button[data-variant=primary] {box-shadow:inset 0 1px 0 #ffffff20;}
+:root .df-input:focus {border-color:var(--hex-accent);outline-color:var(--hex-accent);}
+:root :is(.df-execution-toolbar,.df-grid-tools,.df-result-tabs,.df-grid-pagination,.df-result-footer) {background:var(--hex-chrome);}
+:root .df-grid-header {background:var(--hex-raised);box-shadow:0 1px var(--hex-line);}
+:root .df-grid-data.df-grid-stripe {background:var(--hex-stripe);}
+:root .df-grid-data .df-grid-selected {background:var(--app-selection);outline-color:var(--hex-accent);}
+:root .df-result-tabs button[aria-selected=true] {background:var(--app-background);border-bottom-color:var(--hex-accent);}
+:root .df-transfer-sidebar {background:linear-gradient(160deg,var(--hex-chrome),var(--app-sidebar) 70%);}
+:root .df-transfer-step[data-active=true] {box-shadow:inset 2px 0 var(--hex-accent);}
+:root .df-transfer-step[data-active=true]>span {background:var(--app-primary);color:var(--app-background);border-color:transparent;}
+:root .df-transfer-metrics>div {background:var(--hex-raised);border-top:2px solid var(--hex-accent);}
+:root .df-transfer-main .df-export-body h3 {letter-spacing:-.25px;}
+:root .df-settings nav button[aria-current] {box-shadow:inset 2px 0 var(--hex-accent);}
+:root .df-theme-cards>button:hover {border-color:var(--hex-accent);}
+:root .df-theme-cards>button[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--hex-accent);}

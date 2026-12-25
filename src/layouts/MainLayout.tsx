@@ -1,3 +1,4 @@
+import {useToolbarHandlers} from '../features/explorer/toolbar-target';
 import { useWorkspace } from "../features/workspace/useWorkspace";
 import { useConnectionSessions } from "../features/explorer/useConnectionSessions";
 import { Dialog, Input } from "../components/ui";
@@ -50,7 +51,9 @@ export default function MainLayout() {
     if (dialog && dialog !== "appearance" && !modal.current?.open) modal.current?.showModal();
     if ((!dialog || dialog === "appearance") && modal.current?.open) modal.current.close();
   }, [dialog]);
+  const toolbarHandlers=useToolbarHandlers(id=>session.sessions[id]?.state==='connected',sidebarVisible);
   const handlers: CommandHandlers = {
+    ...toolbarHandlers,
     'query.new': newTab,
     ...(active!=="home" ? {'tab.close':()=>closeTab(active)} : {}),
     ...(tabs.length ? {'tab.closeAll':()=>closeMany(null),'tab.closeOthers':()=>closeMany(active), 'tab.next':workspace.nextTab, 'tab.previous':workspace.previousTab, 'tab.home':()=>setActive('home')} : {}),

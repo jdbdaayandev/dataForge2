@@ -205,3 +205,30 @@ pub async fn database_stream_import(app:tauri::AppHandle,input:stream_import::In
 
 #[tauri::command]
 pub fn database_stream_cancel(job_id:String) -> Result<bool,String> { stream_import::cancel(job_id) }
+
+mod backup;
+
+
+#[tauri::command]
+pub async fn database_backup_inventory(input: backup::BackupInput) -> Result<backup::BackupInventory, String> {
+    backup::inventory(input).await
+}
+
+mod structure_backup;
+
+
+#[tauri::command]
+pub async fn database_structure_backup(app: tauri::AppHandle, input: structure_backup::StructureInput) -> Result<structure_backup::StructureResult, String> {
+    structure_backup::run(app,input).await
+}
+
+pub mod restore;
+
+pub mod workspace;
+
+#[tauri::command]
+pub async fn database_backup_pick_destination(compressed:bool)->Result<Option<String>,String>{structure_backup::pick_destination(compressed).await}
+
+pub mod backup_jobs;
+
+pub mod comparison;

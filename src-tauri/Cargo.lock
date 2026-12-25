@@ -770,6 +770,7 @@ name = "dataforge2"
 version = "2.0.0"
 dependencies = [
  "csv",
+ "flate2",
  "futures-util",
  "keyring",
  "rfd",

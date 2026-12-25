@@ -1,0 +1,95 @@
+use tauri::AppHandle;
+use serde::Serialize;
+use std::{fs,io::Read,path::Path};
+#[derive(Serialize)]
+#[serde(rename_all="camelCase")]
+pub struct RestoreSource { path:String, bytes:String, compressed:bool }
+#[tauri::command]
+pub async fn restore_pick(app:AppHandle)->Result<Option<String>,String>{
+ let root=super::workspace::root(&app)?.join("Backups");
+ let file=rfd::AsyncFileDialog::new().set_directory(root).add_filter("SQL backups", &["sql","gz"]).pick_file().await;
+ file.map(|f|f.path().to_str().map(str::to_owned).ok_or_else(||"Invalid Unicode path".to_string())).transpose()
+}
+#[tauri::command]
+pub async fn restore_inspect(path:String)->Result<RestoreSource,String>{
+ tauri::async_runtime::spawn_blocking(move || {
+ let p=Path::new(&path); if !p.is_absolute(){return Err("Choose an absolute file path".into())}
+ let lower=path.to_ascii_lowercase();let compressed=lower.ends_with(".sql.gz");if !compressed&&!lower.ends_with(".sql"){return Err("Select a .sql or .sql.gz file".into())}
+ let mut file=fs::File::open(p).map_err(|e|e.to_string())?;let meta=file.metadata().map_err(|e|e.to_string())?;if !meta.is_file()||meta.len()==0{return Err("Backup must be a nonempty regular file".into())}
+ let mut header=[0u8;2];let n=file.read(&mut header).map_err(|e|e.to_string())?;if compressed&&(n!=2||header!=[0x1f,0x8b]){return Err("Invalid gzip signature".into())}if !compressed&&n==2&&header==[0x1f,0x8b]{return Err("Compressed file must end in .sql.gz".into())}
+ Ok(RestoreSource{path,bytes:meta.len().to_string(),compressed})
+ }).await.map_err(|e|e.to_string())?
+}
+
+use serde::Deserialize;
+use sqlx::Executor;
+use tauri::Emitter;
+use std::io::{BufRead,BufReader};
+use std::time::Duration;
+#[derive(Deserialize)]
+#[serde(rename_all="camelCase")]
+pub struct RestoreInput { connection_id:String, database:String, path:String, job_id:String }
+#[derive(Clone,Serialize)]
+#[serde(rename_all="camelCase")]
+pub struct RestoreProgress { job_id:String, statements:u64 }
+fn err(e:impl std::fmt::Display)->String{e.to_string()}
+// Only the table-only Hexora dump format is supported in this milestone.
+fn reader(path:&str)->Result<Box<dyn BufRead+Send>,String>{
+ let file=fs::File::open(path).map_err(err)?;
+ if path.to_ascii_lowercase().ends_with(".sql.gz") {Ok(Box::new(BufReader::new(flate2::read::MultiGzDecoder::new(file))))}else{Ok(Box::new(BufReader::new(file)))}
+}
+fn next_statement(r:&mut dyn BufRead)->Result<Option<String>,String>{
+ let mut out=Vec::new();let mut quote=0u8;let mut escaped=false;
+ loop {let buf=r.fill_buf().map_err(err)?;if buf.is_empty(){return if out.iter().all(|b:&u8| b.is_ascii_whitespace()){Ok(None)}else{Err("Incomplete SQL statement".into())};}
+ let b=buf[0];r.consume(1);
+ if out.len()>=64*1024*1024{return Err("Statement exceeds 64 MiB".into())}
+ if quote==0 &&  out.is_empty() && b==b'-' {
+  let mut line=Vec::new(); (&mut *r).take(65536).read_until(b'\n',&mut line).map_err(err)?;
+  if line.first()!=Some(&b'-')||line.last()!=Some(&b'\n'){return Err("Unsupported comment".into())}out.clear();continue;
+ }
+ if out.is_empty() && b.is_ascii_whitespace(){continue;}
+ out.push(b);
+ if quote!=0 {if escaped{escaped=false;}else if b==b'\\' && quote!=b'`'{escaped=true;}else if b==quote{quote=0;}continue;}
+ if matches!(b,b'\''|b'"'|b'`'){quote=b;continue;}
+ if b==b';'{return String::from_utf8(out).map(|s|Some(s.trim().to_owned())).map_err(err);}
+ }
+}
+fn allowed(s:&str)->bool{
+ let u=s.to_ascii_uppercase();
+ if u.starts_with("SET SESSION SQL_MODE='"){return !u.contains("NO_BACKSLASH_ESCAPES")&&!u.contains("ANSI_QUOTES")&&u.trim_end_matches(';').trim_end_matches('\'').strip_prefix("SET SESSION SQL_MODE='").is_some_and(|v|v.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'_'||b==b','));}
+ if ["SET NAMES UTF8MB4;","SET @HEXORA_OLD_TZ=@@SESSION.TIME_ZONE;","SET TIME_ZONE='+00:00';","SET @HEXORA_OLD_MODE=@@SESSION.SQL_MODE;","SET @HEXORA_OLD_FK=@@SESSION.FOREIGN_KEY_CHECKS;","SET FOREIGN_KEY_CHECKS=0;","SET FOREIGN_KEY_CHECKS=@HEXORA_OLD_FK;","SET SESSION SQL_MODE=@HEXORA_OLD_MODE;","SET TIME_ZONE=@HEXORA_OLD_TZ;"].contains(&u.as_str()){return true;}
+ u.starts_with("CREATE TABLE `")||u.starts_with("INSERT INTO `")
+}
+fn footer_code(s:&str)->u8{match s.to_ascii_uppercase().as_str(){"SET FOREIGN_KEY_CHECKS=@HEXORA_OLD_FK;"=>1,"SET SESSION SQL_MODE=@HEXORA_OLD_MODE;"=>2,"SET TIME_ZONE=@HEXORA_OLD_TZ;"=>3,_=>0}}
+fn complete_footer(tail:&[u8])->bool{tail==[1,2,3]}
+fn open_dump(path:&str)->Result<Box<dyn BufRead+Send>,String>{let mut r=reader(path)?;let mut header=String::new();r.as_mut().take(128).read_line(&mut header).map_err(err)?;if header.trim_end()!="-- Hexora SQL backup"{return Err("Only trusted Hexora backups are supported".into())}Ok(r)}
+#[tauri::command]
+pub async fn restore_execute(app:AppHandle,input:RestoreInput)->Result<u64,String>{
+ let job=super::backup_jobs::Job::start(&input.job_id)?;
+ restore_inspect(input.path.clone()).await?;
+ if input.database.is_empty()||input.database.chars().count()>64||input.database.chars().any(char::is_control)||["mysql","information_schema","performance_schema","sys"].contains(&input.database.to_ascii_lowercase().as_str()){return Err("Invalid destination database".into())}
+ let path=input.path.clone();let flag=job.flag();
+ // Preflight the entire stream, including gzip checksum, before writing anything.
+ let mut r=tauri::async_runtime::spawn_blocking(move||->Result<Box<dyn BufRead+Send>,String>{let mut r=open_dump(&path)?;let mut creates=0;let mut tail=Vec::new();while let Some(s)=next_statement(&mut *r)?{super::backup_jobs::check(&flag)?;if !allowed(&s){return Err("Unsupported SQL: use a table-only Hexora backup without schema objects".into())}if s.starts_with("CREATE TABLE "){creates+=1;}tail.push(footer_code(&s));if tail.len()>3{tail.remove(0);}}if !complete_footer(&tail){return Err("Incomplete backup: missing session restoration footer".into())}if creates==0{return Err("A structure backup is required".into())}open_dump(&path)}).await.map_err(err)??;
+ job.check()?;
+ let pool=super::pool::get(&input.connection_id).await?;let mut conn=pool.acquire().await.map_err(err)?;conn.close_on_drop();
+ let count:i64=sqlx::query_scalar("SELECT (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=?) + (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA=?) + (SELECT COUNT(*) FROM information_schema.EVENTS WHERE EVENT_SCHEMA=?)").bind(&input.database).bind(&input.database).bind(&input.database).fetch_one(&mut *conn).await.map_err(err)?;
+ if count!=0{return Err("Restore requires an empty database".into())}
+ let db=format!("USE `{}`",input.database.replace('`',"``"));(&mut *conn).execute(db.as_str()).await.map_err(err)?;
+ let mut n=0u64;
+ loop {job.check().map_err(|e|format!("{e}; {n} statements executed; destination may be partial"))?;let (returned,statement)=tauri::async_runtime::spawn_blocking(move||{let s=next_statement(&mut *r);(r,s)}).await.map_err(err)?;r=returned;let Some(s)=statement? else{break};job.check().map_err(|e|format!("{e}; {n} statements executed; destination may be partial"))?;if !allowed(&s){return Err("Unsupported statement; restore may be partial".into())}
+ tokio::time::timeout(Duration::from_secs(300),(&mut *conn).execute(s.as_str())).await.map_err(|_|format!("Restore timed out after {n} statements; destination may be partial"))?.map_err(|e|format!("Restore failed after {n} statements; destination may be partial: {e}"))?;
+ n+=1;let _=app.emit("hexora-restore-progress",RestoreProgress{job_id:input.job_id.clone(),statements:n});}
+ Ok(n)
+}
+
+#[cfg(test)]
+mod tests {
+ use super::*;
+ use std::io::Cursor;
+ #[test] fn quoted_semicolons(){let mut r=Cursor::new(b"-- comment\nCREATE TABLE `a;b` (`x` VARCHAR(20) DEFAULT 'a;b');\nINSERT INTO `a;b` VALUES ('it''s; fine');");assert!(next_statement(&mut r).unwrap().unwrap().starts_with("CREATE TABLE"));assert!(next_statement(&mut r).unwrap().unwrap().starts_with("INSERT INTO"));assert!(next_statement(&mut r).unwrap().is_none());}
+ #[test] fn truncated_statement(){assert!(next_statement(&mut Cursor::new(b"INSERT INTO `a` VALUES ('x'")).is_err());}
+ #[test] fn unsupported_commands(){for s in ["DROP TABLE `a`;","USE `other`;","DELIMITER $$","SET GLOBAL sql_mode='';"]{assert!(!allowed(s));}}
+ #[test] fn footer_required(){assert!(complete_footer(&[1,2,3]));assert!(!complete_footer(&[0,1,2]));assert!(!complete_footer(&[1,3,2]));assert!(!complete_footer(&[]));}
+ #[test] fn footer_mapping(){assert_eq!(footer_code("SET FOREIGN_KEY_CHECKS=@HEXORA_OLD_FK;"),1);assert_eq!(footer_code("SET SESSION SQL_MODE=@HEXORA_OLD_MODE;"),2);assert_eq!(footer_code("SET TIME_ZONE=@HEXORA_OLD_TZ;"),3);}
+}
