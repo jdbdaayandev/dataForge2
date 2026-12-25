@@ -25,7 +25,6 @@ export default function QueryResultGrid({ result, onServerPage, busy, onEdit, is
     const [notice,setNotice] = useState('');
     const [page,setPage] = useState(0);
     const [limit,setLimit] = useState(1000);
-    const [limited,setLimited] = useState(true);
     const [search,setSearch] = useState('');
     const [hidden,setHidden] = useState<number[]>([]);
     const [sort,setSort] = useState<{col:number;desc:boolean}|null>(null);
@@ -37,7 +36,7 @@ export default function QueryResultGrid({ result, onServerPage, busy, onEdit, is
         return list;
     },[result,search,sort]);
     const server=!!result.page;
-    const pageSize=limited?limit:Math.max(1,filtered.length);
+    const pageSize=limit;
     const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
     const current=server?(result.page??1)-1:Math.min(page,pages-1);
     const pageRows=useMemo(()=>server?filtered:filtered.slice(current*(server?(result.limit??1000):pageSize),(current+1)*pageSize),[filtered,current,pageSize,server,result.limit]);
@@ -120,5 +119,5 @@ export default function QueryResultGrid({ result, onServerPage, busy, onEdit, is
                 })}</div>;
             })}</div>
         </div>{!rows.length&&<div className="df-grid-empty">No rows returned.</div>}
-    </div>{inspector && <aside className="df-cell-inspector" aria-label="Cell inspector"><div className="df-inspector-heading"><strong>Cell inspector</strong><Button size="compact" variant="ghost" type="button" title="Close inspector" aria-label="Close inspector" onClick={()=>setInspector(false)}><X size={13}/></Button></div>{inspectedCell && inspected ? <><div className="df-inspector-meta">{result.columns[inspected.col].name} · {result.columns[inspected.col].dataType} · Row {current*(server?(result.limit??1000):pageSize)+inspected.row+1}</div><textarea aria-label="Full returned cell value" readOnly value={display(inspectedCell)}/><div className="df-inspector-meta">{inspectedCell.kind==='null'?'SQL NULL':`${display(inspectedCell).length.toLocaleString()} characters`}</div></> : <div className="df-inspector-meta">Select a cell to inspect its value.</div>}</aside>}</div><DataPagination page={current+1} total={server?(result.total??null):filtered.length} loaded={server?result.rows.length:pageRows.length} hasNext={!!result.hasNext} server={server} busy={busy||!!paginationLocked} limit={server?(result.limit??1000):limit} limited={server||limited} truncated={result.truncated} elapsedMs={result.elapsedMs} onCount={()=>onServerPage(current+1,result.limit??1000,true)} onPage={p=>server?onServerPage(p,result.limit??1000,result.total!=null):setPage(p-1)} onLimit={n=>{if(server)onServerPage(1,n,result.total!=null);else{setLimit(n);setPage(0);}}} onLimited={v=>{setLimited(v);setPage(0);}}/></>;
+    </div>{inspector && <aside className="df-cell-inspector" aria-label="Cell inspector"><div className="df-inspector-heading"><strong>Cell inspector</strong><Button size="compact" variant="ghost" type="button" title="Close inspector" aria-label="Close inspector" onClick={()=>setInspector(false)}><X size={13}/></Button></div>{inspectedCell && inspected ? <><div className="df-inspector-meta">{result.columns[inspected.col].name} · {result.columns[inspected.col].dataType} · Row {current*(server?(result.limit??1000):pageSize)+inspected.row+1}</div><textarea aria-label="Full returned cell value" readOnly value={display(inspectedCell)}/><div className="df-inspector-meta">{inspectedCell.kind==='null'?'SQL NULL':`${display(inspectedCell).length.toLocaleString()} characters`}</div></> : <div className="df-inspector-meta">Select a cell to inspect its value.</div>}</aside>}</div><DataPagination page={current+1} total={server?(result.total??null):filtered.length} loaded={server?result.rows.length:pageRows.length} hasNext={!!result.hasNext} server={server} busy={busy||!!paginationLocked} limit={server?(result.limit??1000):limit} truncated={result.truncated} elapsedMs={result.elapsedMs} onCount={()=>onServerPage(current+1,result.limit??1000,true)} onPage={p=>server?onServerPage(p,result.limit??1000,result.total!=null):setPage(p-1)} onLimit={n=>{if(server)onServerPage(1,n,result.total!=null);else{setLimit(n);setPage(0);}}}/></>;
 }

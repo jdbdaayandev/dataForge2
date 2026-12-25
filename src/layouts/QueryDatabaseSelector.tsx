@@ -6,8 +6,8 @@ import { Select, Button } from '../components/ui';
 import '../features/explorer/connection-dialog.css';
 import './query-database.css';
 
-type Props = { connectionId:string|null; connected:boolean; value:string|null; onChange:(value:string|null)=>void };
-export default function QueryDatabaseSelector({connectionId,connected,value,onChange}:Props) {
+type Props = { connectionId:string|null; connected:boolean; locked?:boolean; value:string|null; onChange:(value:string|null)=>void };
+export default function QueryDatabaseSelector({connectionId,connected,locked,value,onChange}:Props) {
   const [schemas,setSchemas]=useState<SchemaMetadata[]>([]);
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState('');
@@ -28,8 +28,8 @@ export default function QueryDatabaseSelector({connectionId,connected,value,onCh
   ];
   return <div className="df-query-database">
     <span>Database</span>
-    <Select size="compact" label="Query database" value={value??''} options={options} disabled={!connected||loading||!!error} onChange={next=>onChange(next||null)}/>
-    <Button size="compact" variant="outline" type="button" className="df-query-refresh" disabled={!connected||loading} onClick={()=>setRevision(n=>n+1)}>{loading?'Loading…':error?'Retry':'Refresh'}</Button>
+    <Select size="compact" label="Query database" value={value??''} options={options} disabled={locked||!connected||loading||!!error} onChange={next=>onChange(next||null)}/>
+    <Button size="compact" variant="outline" type="button" className="df-query-refresh" disabled={locked||!connected||loading} onClick={()=>setRevision(n=>n+1)}>{loading?'Loading…':error?'Retry':'Refresh'}</Button>
     {error&&<span role="alert">{error}</span>}
   </div>;
 }

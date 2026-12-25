@@ -78,6 +78,7 @@ export function useWorkspace(connectionIds: readonly string[]) {
     setState(s => s.tabs.some(t => t.id === id) ? { ...s, active: id } : { tabs: [...s.tabs, { ...object, id, kind: 'object', title: object.name }], active: id });
   };
   const updateSql = (id: string, sql: string) => setState(s => ({ ...s, tabs: s.tabs.map(t => t.id === id && t.kind === "query" ? { ...t, sql } : t) }));
+  const updateConnection = (id: string, connectionId: string | null) => setState(s => ({ ...s, tabs: s.tabs.map(t => t.id === id && t.kind === "query" ? { ...t, connectionId, database: null } : t) }));
   const updateDatabase = (id: string, database: string | null) => setState(s => ({ ...s, tabs: s.tabs.map(t => t.id === id && t.kind === "query" ? { ...t, database } : t) }));
   const closeTab = (id: string) => {
     const tab = state.tabs.find(t => t.id === id);
@@ -117,5 +118,5 @@ export function useWorkspace(connectionIds: readonly string[]) {
     return { ...s, active: ids[(ids.indexOf(s.active) - 1 + ids.length) % ids.length] };
   });
   const reorderTab = (source: string, target: string, after: boolean) => setState(s => reorderWorkspace(s, source, target, after));
-  return { ...state, persistenceError, closeOfflineTabs, closeDatabaseObjects, removeConnectionTabs, openObject, reorderTab, updateDatabase, activate, newQuery, updateSql, closeTab, closeMany, nextTab, previousTab };
+  return { ...state, persistenceError, closeOfflineTabs, closeDatabaseObjects, removeConnectionTabs, openObject, reorderTab, updateConnection, updateDatabase, activate, newQuery, updateSql, closeTab, closeMany, nextTab, previousTab };
 }

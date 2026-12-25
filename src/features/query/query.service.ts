@@ -7,6 +7,7 @@ export interface QueryInput {
     sql: string;
     page?: number;
     limit?: number;
+    resultLimit?: number;
     count?: boolean;
     requestId?: string;
     timeoutSeconds?: number;

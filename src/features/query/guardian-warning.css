@@ -28,3 +28,13 @@
 .hex-guardian-warning button:disabled { opacity:.45; cursor:not-allowed; }
 .hex-guardian-activity { max-height:120px; overflow:auto; line-height:1.7; }
 .hex-guardian-settings button { border:1px solid var(--app-border,GrayText); padding:3px 8px; border-radius:3px; }
+
+.hex-query-context { gap:8px; font-size:11px; color:var(--app-foreground); flex-shrink:0; }
+.hex-query-context .df-query-database { margin-left:0; }
+.hex-query-connection { display:flex; align-items:center; gap:6px; }
+.hex-query-connection .df-compact-select { width:160px; }
+.hex-query-context .hex-query-environment .df-connection-select { width:124px; }
+.hex-query-context .df-connection-select { position:relative; }
+.hex-query-context .df-connection-options { z-index:100; }
+.hex-query-context > button:not(.df-button) { border:1px solid var(--app-border); border-radius:4px; padding:4px 8px; background:var(--app-surface); color:var(--app-foreground); }
+.hex-query-context > button:disabled { opacity:.45; }

@@ -6,7 +6,7 @@ import { format } from 'sql-formatter';
 import QueryHistory from './QueryHistory';
 import { addHistory } from './query-history';
 import './query-history.css';
-import { useEffect, useRef, useState, useId } from 'react';
+import { useEffect, useRef, useState, useId, type ReactNode } from 'react';
 import { editor, MarkerSeverity } from 'monaco-editor';
 import { parseQueryError, type QueryDiagnostic } from './query-errors';
 import { Play, ListStart, Eraser, Square, History, AlignLeft } from 'lucide-react';
@@ -22,6 +22,7 @@ import './query-execution.css';
 import './sql-script.css';
 import QueryResultPanel from './QueryResultPanel';
 import { splitSqlScript } from './sql-script';
+import { RESULT_LIMITS, loadResultLimit, saveResultLimit } from './result-limit';
 
 export type Run = { script?: Run[]; scriptIndex?: number; status: 'running' | 'success' | 'error'; result?: QueryResult; error?: string; diagnostic?: QueryDiagnostic; source?: { draft: string; startLine: number }; database: string | null; input?: QueryInput };
 export function useQueryRuns(tabs: WorkspaceTab[]) {
@@ -104,17 +105,24 @@ export function useQueryRuns(tabs: WorkspaceTab[]) {
         try { if (!await cancelQuery(requestId) && pending.current.get(id) === requestId) window.alert('Query is finishing or not yet registered. Try Stop again if still running.'); }
         catch { window.alert('Cancellation request failed. Query may still be running.'); }
     }
-    return { states, run, runScript, stop };
+    function clear(id: string) { if (!pending.current.has(id)) setStates(old => { const next = {...old}; delete next[id]; return next; }); }
+    return { states, run, runScript, stop, clear };
 }
 
-type Props = { tab: QueryTab; connected: boolean; preferences: Preferences; onChange: (sql: string) => void; runs: ReturnType<typeof useQueryRuns> };
-export default function QueryExecutionWorkspace({ tab, connected, preferences, onChange, runs }: Props) {
+type Props = { tab: QueryTab; connected: boolean; preferences: Preferences; onChange: (sql: string) => void; runs: ReturnType<typeof useQueryRuns>; contextControls: (locked: boolean) => ReactNode };
+export default function QueryExecutionWorkspace({ tab, connected, preferences, onChange, runs, contextControls }: Props) {
     const instance = useRef<editor.IStandaloneCodeEditor | null>(null);
     const selectionListener = useRef<{ dispose(): void } | null>(null);
     useEffect(() => () => { selectionListener.current?.dispose(); selectionListener.current = null; }, []);
     const [mounted, setMounted] = useState(0);
     const [timeoutSeconds, setTimeoutSeconds] = useState(60);
     const timeoutId = useId();
+    const [resultLimit, setResultLimit] = useState(loadResultLimit);
+    useEffect(() => {
+        const sync = () => setResultLimit(loadResultLimit());
+        window.addEventListener("hexora:result-limit", sync);
+        return () => window.removeEventListener("hexora:result-limit", sync);
+    }, []);
     const [historyOpen, setHistoryOpen] = useState(false);
     const [recordHistory, setRecordHistory] = useState(false);
     const [historyError, setHistoryError] = useState('');
@@ -222,7 +230,8 @@ export default function QueryExecutionWorkspace({ tab, connected, preferences, o
         const selection = ed?.getSelection();
         const sql = selected ? (selection ? ed?.getModel()?.getValueInRange(selection) ?? '' : '') : ed?.getValue() ?? tab.sql;
         if (!sql.trim()) return;
-        const input: QueryInput = { connectionId: tab.connectionId, database: tab.database, sql, page: 1, limit: 1000, timeoutSeconds };
+        if (resultLimit >= 50000 && !window.confirm(`Allow up to ${resultLimit.toLocaleString()} rows per statement? Large results may use substantial memory. Simple pageable queries still use server pages.`)) return;
+        const input: QueryInput = { connectionId: tab.connectionId, database: tab.database, sql, page: 1, limit: 1000, resultLimit, timeoutSeconds };
         const source = { draft: ed?.getValue() ?? tab.sql, startLine: selected ? selection?.startLineNumber ?? 1 : 1 };
         guardLock.current = true;
         setChecking(true);
@@ -240,7 +249,7 @@ export default function QueryExecutionWorkspace({ tab, connected, preferences, o
                     catch { setHistoryError('Query history could not be saved.'); }
                 }
                 recordActivity(assessment, 'low-risk-run');
-                void runs.run(tab.id, input, source);
+                void runs.runScript(tab.id, input, source);
                 return;
             }
             let impact: GuardianImpact | undefined;
@@ -281,6 +290,12 @@ export default function QueryExecutionWorkspace({ tab, connected, preferences, o
             </section>}
             <footer><button type="button" autoFocus disabled={recoveryBusy} onClick={cancelWarning}>Cancel</button><button type="button" disabled={recoveryBusy || (needsRecovery(warning.assessment) && (!recoveryAck || (requireRecovery && !recoveryPath)))} className="hex-guardian-apply" onClick={approveWarning}>Execute Anyway</button></footer>
         </dialog>}
+        <div className="df-query-header hex-query-context">
+            {contextControls(busy || checking || !!warning)}
+            <div className="df-query-timeout hex-query-environment"><label htmlFor={`${timeoutId}-environment`}>Environment</label><ConnectionSelect<string> id={`${timeoutId}-environment`} label="Connection environment" disabled={busy || checking || !!warning || environment === 'unavailable'} value={environment} options={environments.map(v=>({value:v,label:v[0].toUpperCase()+v.slice(1)}))} onChange={v=>{if(environments.includes(v as Environment)) changeEnvironment(v as Environment);}}/></div>
+            <button type="button" disabled={busy || checking || !!warning} onClick={()=>{setGuardianSettings(v=>!v); refreshActivity(n=>n+1);}}>Guardian</button>
+            {environment === 'production' && <strong className="hex-production-label">PRODUCTION · Restricted</strong>}
+        </div>
         <div className="df-execution-toolbar" role="toolbar" aria-label="SQL execution">
             <button type="button" disabled={!canRun || !tab.sql.trim()} onClick={() => run(false)}><Play/>Run</button>
             <button type="button" disabled={!canRun || !hasSelection} onClick={() => run(true)}><ListStart/>Run Selected</button>
@@ -290,9 +305,7 @@ export default function QueryExecutionWorkspace({ tab, connected, preferences, o
             <button type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen(v => !v)}><History/>History</button>
             <label className="df-history-record" title="Stores executed SQL locally in plain text"><input type="checkbox" checked={recordHistory} onChange={e => setRecordHistory(e.target.checked)}/>Record history</label>
             <div className="df-query-timeout hex-query-timeout"><label htmlFor={timeoutId}>Timeout</label><ConnectionSelect<string> id={timeoutId} label="Query timeout" disabled={busy} value={String(timeoutSeconds)} options={[15,30,60,120,300].map(n=>({value:String(n),label:`${n}s`}))} onChange={v=>setTimeoutSeconds(Number(v))}/></div>
-            <div className="df-query-timeout hex-query-environment"><label htmlFor={`${timeoutId}-environment`}>Environment</label><ConnectionSelect<string> id={`${timeoutId}-environment`} label="Connection environment" disabled={busy || checking || !!warning || environment === 'unavailable'} value={environment} options={environments.map(v=>({value:v,label:v[0].toUpperCase()+v.slice(1)}))} onChange={v=>{if(environments.includes(v as Environment)) changeEnvironment(v as Environment);}}/></div>
-            <button type="button" disabled={busy || checking || !!warning} onClick={()=>{setGuardianSettings(v=>!v); refreshActivity(n=>n+1);}}>Guardian</button>
-            {environment === 'production' && <strong className="hex-production-label">PRODUCTION · Restricted</strong>}
+            <div className="df-query-timeout hex-query-timeout" title="Maximum rows returned for non-pageable SQL; independent of rows per page"><label htmlFor={`${timeoutId}-result-limit`}>Max rows</label><ConnectionSelect<string> id={`${timeoutId}-result-limit`} label="Max rows" disabled={busy || checking || !!warning} value={String(resultLimit)} options={RESULT_LIMITS.map(n=>({value:String(n),label:n.toLocaleString()}))} onChange={v=>{try { saveResultLimit(Number(v)); } catch(error) { setHistoryError(String(error)); }}}/></div>
             <span role="status">{checking ? 'Analyzing SQL…' : busy ? 'Executing…' : connected ? 'Ready' : 'Offline'}</span>
         </div>
         {guardianSettings && <section className="hex-guardian-settings">

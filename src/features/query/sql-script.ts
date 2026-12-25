@@ -31,6 +31,6 @@ export function splitSqlScript(text: string): ScriptStatement[] {
     if (quote || comment === 'block') throw new Error('Unterminated SQL quote or comment.');
     push(text.length);
     if (result.length > 10) throw new Error('Run at most 10 statements per script.');
-    if (result.length > 1 && result.some(s => !/^(SELECT|SHOW|EXPLAIN|DESCRIBE|DESC|INSERT|UPDATE|DELETE|CREATE\s+TABLE|ALTER\s+TABLE|DROP\s+TABLE|TRUNCATE\s+TABLE)\b/i.test(s.sql))) throw new Error('Scripts support independent queries and table operations only; transactions, session commands and routines are not supported.');
+    if (result.length > 1 && result.some(s => !/^(SELECT|SHOW|EXPLAIN|DESCRIBE|DESC|INSERT|UPDATE|DELETE|CREATE\s+(?:TABLE|DATABASE|SCHEMA)|ALTER\s+TABLE|DROP\s+TABLE|TRUNCATE\s+TABLE)\b/i.test(s.sql))) throw new Error('Scripts support independent queries, database creation and table operations only; transactions, session commands and routines are not supported.');
     return result;
 }
