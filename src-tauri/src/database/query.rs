@@ -5,6 +5,13 @@ use std::time::Instant;
 use super::pool;
 
 const MAX_ROWS: usize = 1000;
+const RESULT_LIMITS: [usize; 7] = [100, 500, 1000, 5000, 10000, 50000, 100000];
+const LARGE_RESULT_BYTES: usize = 96 * 1024 * 1024;
+
+fn result_cap(value: Option<usize>) -> Result<usize, String> {
+    let cap = value.unwrap_or(MAX_ROWS);
+    if RESULT_LIMITS.contains(&cap) { Ok(cap) } else { Err("Invalid query result cap.".into()) }
+}
 const MAX_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Deserialize)]
@@ -15,6 +22,7 @@ pub struct QueryInput {
     pub sql: String,
     pub page: Option<u32>,
     pub limit: Option<usize>,
+    pub result_limit: Option<usize>,
     pub count: Option<bool>,
     pub request_id: Option<String>,
     pub timeout_seconds: Option<u64>,
@@ -138,6 +146,8 @@ async fn execute_inner(input: QueryInput) -> Result<QueryOutput, String> {
     let page = input.page.unwrap_or(1).max(1);
     let limit = input.limit.unwrap_or(MAX_ROWS);
     if ![100,500,1000].contains(&limit) { return Err("Invalid page limit.".into()); }
+    let cap = result_cap(input.result_limit)?;
+    let byte_budget = if !paging && cap > MAX_ROWS { LARGE_RESULT_BYTES } else { MAX_BYTES };
     let offset = u64::from(page-1) * limit as u64;
     let paged_sql = format!("{sql} LIMIT {} OFFSET {offset}", limit+1);
     let schema = input.database.as_deref().map(quote_schema).transpose()?;
@@ -169,22 +179,28 @@ async fn execute_inner(input: QueryInput) -> Result<QueryOutput, String> {
                 if output.columns.is_empty() {
                     output.columns = row.columns().iter().map(|c| QueryColumn { name: c.name().into(), data_type: c.type_info().name().into() }).collect();
                 }
-                if output.rows.len() >= if paging { limit } else { MAX_ROWS } { if paging { output.has_next = true; } else { output.truncated = true; } break; }
+                if output.rows.len() >= if paging { limit } else { cap } { if paging { output.has_next = true; } else { output.truncated = true; } break; }
+                // Account for cell/container overhead as well as worst-case JSON escaping.
+                if byte_budget == LARGE_RESULT_BYTES { bytes = bytes.saturating_add(32).saturating_add(row.len().saturating_mul(48)); }
+                if bytes > byte_budget { output.truncated = true; break; }
                 let mut cells = Vec::with_capacity(row.len());
                 for i in 0..row.len() {
                     let raw = row.try_get_raw(i).map_err(query_error)?;
                     if raw.is_null() { cells.push(Cell::Null); continue; }
                     let data: Vec<u8> = row.try_get_unchecked(i).map_err(query_error)?;
-                    bytes = bytes.saturating_add(data.len().saturating_mul(2));
-                    if bytes > MAX_BYTES { break; }
+                    bytes = bytes.saturating_add(data.len().saturating_mul(if byte_budget == LARGE_RESULT_BYTES { 6 } else { 2 }));
+                    if bytes > byte_budget { break; }
                     let kind = row.columns()[i].type_info().name();
                     let binary = kind.contains("BINARY") || kind.contains("BLOB") || kind == "BIT" || kind == "GEOMETRY";
                     if !binary {
                         if let Ok(text) = std::str::from_utf8(&data) { cells.push(Cell::Text(text.into())); continue; }
                     }
-                    cells.push(Cell::Hex(data.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join("")));
+                    let mut hex = String::with_capacity(data.len().saturating_mul(2));
+                    use std::fmt::Write;
+                    for b in data { let _ = write!(&mut hex, "{b:02X}"); }
+                    cells.push(Cell::Hex(hex));
                 }
-                if bytes > MAX_BYTES { output.truncated = true; break; }
+                if bytes > byte_budget { output.truncated = true; break; }
                 output.rows.push(cells);
             }
         }
@@ -197,6 +213,11 @@ async fn execute_inner(input: QueryInput) -> Result<QueryOutput, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test] fn validates_result_cap() {
+        assert_eq!(result_cap(None).unwrap(), 1000);
+        for cap in RESULT_LIMITS { assert_eq!(result_cap(Some(cap)).unwrap(), cap); }
+        for cap in [0, 999, 100001, usize::MAX] { assert!(result_cap(Some(cap)).is_err()); }
+    }
     #[test] fn validates_single_statement() {
         assert_eq!(single_statement(" SELECT 1; ").unwrap(), "SELECT 1");
         assert!(single_statement("SELECT 1; SELECT 2").is_err());

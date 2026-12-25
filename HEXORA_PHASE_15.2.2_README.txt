@@ -1,0 +1,4 @@
+Requires Phase 15.2.1. Extract into project root. Four complete replacement files.
+Max rows remains the backend retrieval cap for non-pageable queries. Rows per page is independent. Pagination is now always enabled; the previous show-all checkbox is removed. Server pagination and Count remain unchanged.
+Run npm run typecheck and npm run tauri dev. Test 100000 loaded rows with page sizes 100, 500, 1000, navigation, and server-pageable queries. No Rust changes.
+TypeScript syntax checked; full application typecheck and live UI testing not performed.
