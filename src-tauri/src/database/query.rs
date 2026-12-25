@@ -181,14 +181,14 @@ async fn execute_inner(input: QueryInput) -> Result<QueryOutput, String> {
                 }
                 if output.rows.len() >= if paging { limit } else { cap } { if paging { output.has_next = true; } else { output.truncated = true; } break; }
                 // Account for cell/container overhead as well as worst-case JSON escaping.
-                if byte_budget == LARGE_RESULT_BYTES { bytes = bytes.saturating_add(32).saturating_add(row.len().saturating_mul(48)); }
+                bytes = bytes.saturating_add(32).saturating_add(row.len().saturating_mul(48));
                 if bytes > byte_budget { output.truncated = true; break; }
                 let mut cells = Vec::with_capacity(row.len());
                 for i in 0..row.len() {
                     let raw = row.try_get_raw(i).map_err(query_error)?;
                     if raw.is_null() { cells.push(Cell::Null); continue; }
                     let data: Vec<u8> = row.try_get_unchecked(i).map_err(query_error)?;
-                    bytes = bytes.saturating_add(data.len().saturating_mul(if byte_budget == LARGE_RESULT_BYTES { 6 } else { 2 }));
+                    bytes = bytes.saturating_add(data.len().saturating_mul(6));
                     if bytes > byte_budget { break; }
                     let kind = row.columns()[i].type_info().name();
                     let binary = kind.contains("BINARY") || kind.contains("BLOB") || kind == "BIT" || kind == "GEOMETRY";

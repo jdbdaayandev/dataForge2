@@ -31,8 +31,13 @@ export default function QueryResultGrid({ result, onServerPage, busy, onEdit, is
     const visible = useMemo(()=>result.columns.map((_,i)=>i).filter(i=>!hidden.includes(i)),[result.columns,hidden]);
     const filtered = useMemo(()=>{
         const q=search.toLowerCase();
-        const list=result.rows.filter(row=>!q||row.some(c=>display(c).toLowerCase().includes(q)));
-        if(sort) list.sort((a,b)=>{const x=a[sort.col],y=b[sort.col]; const cmp=x?.kind==='null'?(y?.kind==='null'?0:-1):y?.kind==='null'?1:display(x).localeCompare(display(y),undefined,{numeric:true});return sort.desc?-cmp:cmp;});
+        // Reuse the result array when no transformation is needed.
+        if (!q && !sort) return result.rows;
+        const list = q ? result.rows.filter(row=>row.some(c=>display(c).toLowerCase().includes(q))) : result.rows.slice();
+        if(sort) {
+            const collator = new Intl.Collator(undefined, { numeric: true });
+            list.sort((a,b)=>{const x=a[sort.col],y=b[sort.col]; const cmp=x?.kind==='null'?(y?.kind==='null'?0:-1):y?.kind==='null'?1:collator.compare(display(x),display(y));return sort.desc?-cmp:cmp;});
+        }
         return list;
     },[result,search,sort]);
     const server=!!result.page;
@@ -56,7 +61,10 @@ export default function QueryResultGrid({ result, onServerPage, busy, onEdit, is
         const sizes:Record<string,number>={};
         for(const i of visible){
             let width=measure(result.columns[i].name)+measure(result.columns[i].dataType)+42;
-            for(const row of filtered)width=Math.max(width,measure(display(row[i]))+24);
+            // Sample across the result rather than measuring every cell on the UI thread.
+            const stride = Math.max(1, Math.ceil(filtered.length / 1000));
+            for(let r=0;r<filtered.length;r+=stride)width=Math.max(width,measure(display(filtered[r][i]))+24);
+            if(filtered.length)width=Math.max(width,measure(display(filtered[filtered.length-1][i]))+24);
             sizes[`c${i}`]=Math.min(900,Math.max(65,Math.ceil(width)));
         }
         table.setColumnSizing(old=>({...old,...sizes}));
@@ -98,7 +106,7 @@ export default function QueryResultGrid({ result, onServerPage, busy, onEdit, is
         <Button size="compact" variant="outline" type="button" onClick={()=>setExportOpen(true)} disabled={busy||!result.columns.length}><Download/> Export</Button>
         {onDeleteRows && <Button size="compact" variant="outline" type="button" disabled={busy || !selectedRows.some(row=>!isDeleted?.(row))} onClick={()=>onDeleteRows(selectedRows.filter(row=>!isDeleted?.(row)))}><Trash2/> Delete rows</Button>}
         {onUndoDelete && <Button size="compact" variant="outline" type="button" disabled={busy || !selectedRows.some(row=>isDeleted?.(row))} onClick={()=>onUndoDelete(selectedRows)}><Undo2/> Undo delete</Button>}
-        <Button size="compact" variant="outline" type="button" onClick={autoFit}><ScanLine/> Auto-fit</Button>
+        <Button size="compact" variant="outline" type="button" title="Estimate widths from up to 1,001 sampled rows" onClick={autoFit}><ScanLine/> Auto-fit</Button>
         <Button size="compact" variant="outline" type="button" aria-pressed={inspector} onClick={()=>setInspector(v=>!v)}><Eye/> Inspector</Button>
         <span className="df-grid-count">{notice||`${filtered.length} ${server?"page":"loaded"} rows${result.truncated?' · truncated':''}`}</span>
     </div>
