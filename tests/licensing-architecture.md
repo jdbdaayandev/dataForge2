@@ -1,0 +1,4 @@
+# Phase 14.1
+Run registration twice; verify exactly one module and command. Run cargo test licensing and npm run typecheck. Existing features must remain available; this phase does not enforce entitlements.
+
+Future API contract (proposal, not implemented): authenticated customer portal issues opaque high-entropy activation codes after verified payment webhook. Desktop exchanges code and device identifier over TLS for a signed entitlement envelope. Server enforces seat limits, renewal and revocation. Envelope includes version, issuer, audience, license ID, plan, device binding, issued-at, expiration, offline deadline and key ID. Verify signature over exact payload bytes before trusting any claims. Private signing key stays server-side; desktop pins trusted public keys. No database credentials or SQL transmitted. No real activation keys, network requests, secrets or license storage in this phase. Plan feature matrix is provisional.

@@ -34,9 +34,13 @@ pub fn run() {
         database::object_management::database_object_dependencies,
         guardian::guardian_analyze,
         guardian::impact::guardian_estimate,
+        licensing::licensing_status,
+        licensing::device::licensing_device_identity,
     ])
         .run(tauri::generate_context!())
         .expect("Error while running DataForge 2");
 }
 
 mod guardian;
+
+mod licensing;

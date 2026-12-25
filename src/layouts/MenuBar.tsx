@@ -1,3 +1,4 @@
+import LicenseDialog from "../features/licensing/LicenseDialog";
 import ComparisonDialog from "../features/comparison/ComparisonDialog";
 import DataSyncDialog from "../features/comparison/DataSyncDialog";
 import "./menu-trigger.css";
@@ -14,6 +15,7 @@ const menus: Menu[] = ["File", "Edit", "View", "Database", "Tools", "Window", "H
 
 export default function MenuBar({sidebarVisible,connectionNames = {}}: Props) {
   const [comparison,setComparison]=useState<"structure"|"data"|null>(null);
+  const [licenseOpen, setLicenseOpen] = useState(false);
   const [active, setActive] = useState<Menu | null>(null);
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -42,9 +44,9 @@ export default function MenuBar({sidebarVisible,connectionNames = {}}: Props) {
         </> : menu === "Window" ? <>
           {item('query.new')}{item('tab.close')}{item('tab.closeOthers')}{item('tab.closeAll')}{item('tab.next')}<Separator className="my-1"/>{item('window.minimize')}
           {item('window.maximize')}
-        </> : menu === "Help" ? item('help.about')
+        </> : menu === "Help" ? <>{item('help.about')}<Button variant="ghost" onClick={() => execute(() => setLicenseOpen(true))}><span/>License Management</Button></>
         : menu === "Database" ? <>{item("database.refresh")}{item("database.backup")}{item("database.restore")}<Separator className="my-1"/><Button variant="ghost" onClick={()=>execute(()=>setComparison("structure"))}><span/>Structure Comparison</Button><Button variant="ghost" onClick={()=>execute(()=>setComparison("data"))}><span/>Data Synchronization</Button></> : menu === "Tools" ? <>{item("data.import")}{item("data.export")}{item("query.history")}{item("query.saved")}</> : <Button variant="ghost" disabled><span/>Undo</Button>}
       </div>}
     </div>)}
-  </nav>{comparison==="structure"&&<ComparisonDialog connectionNames={connectionNames} onClose={()=>setComparison(null)}/>}{comparison==="data"&&<DataSyncDialog connectionNames={connectionNames} onClose={()=>setComparison(null)}/>}</>;
+  </nav>{licenseOpen && <LicenseDialog onClose={() => setLicenseOpen(false)}/>}{comparison==="structure"&&<ComparisonDialog connectionNames={connectionNames} onClose={()=>setComparison(null)}/>}{comparison==="data"&&<DataSyncDialog connectionNames={connectionNames} onClose={()=>setComparison(null)}/>}</>;
 }

@@ -1,0 +1,2 @@
+# Phase 14.6
+Run cargo test licensing and npm run typecheck. Open Help > License Management; Community remains the default because no production trust key is configured. Refresh and check expiry fields show a dash. Signed fixture tests distinguish expiration, offline lease expiration and future issue times. No credential is deleted on expiration. No online activation, clock rollback protection or enforcement is included. The internal storage reader now authenticates claims without granting entitlements; lifecycle must evaluate validity before use.

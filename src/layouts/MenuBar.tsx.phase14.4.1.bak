@@ -1,0 +1,50 @@
+import ComparisonDialog from "../features/comparison/ComparisonDialog";
+import DataSyncDialog from "../features/comparison/DataSyncDialog";
+import "./menu-trigger.css";
+import { Button, Separator } from "../components/ui";
+import { useEffect, useRef, useState } from "react";
+import { Check } from "lucide-react";
+import { type Theme } from "../hooks/useTheme";
+import { useCommands } from "../commands/CommandContext";
+import { commands, type CommandId } from "../commands/registry";
+
+type Props = {theme: Theme; setTheme: (theme: Theme) => void; sidebarVisible: boolean; connectionNames?: Record<string,string>};
+type Menu = "File" | "Edit" | "View" | "Database" | "Tools" | "Window" | "Help";
+const menus: Menu[] = ["File", "Edit", "View", "Database", "Tools", "Window", "Help"];
+
+export default function MenuBar({sidebarVisible,connectionNames = {}}: Props) {
+  const [comparison,setComparison]=useState<"structure"|"data"|null>(null);
+  const [active, setActive] = useState<Menu | null>(null);
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const outside = (event: PointerEvent) => { if (!ref.current?.contains(event.target as Node)) setActive(null); };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setActive(null); };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, []);
+  const execute = (action: () => void) => { setActive(null); action(); };
+  const {enabled, execute: run} = useCommands();
+  const item = (id: CommandId, checked = false) => { const command = commands.find(c => c.id === id)!; return <Button variant="ghost" disabled={!enabled(id)} onClick={() => execute(() => {void run(id);})}><span>{checked && <Check size={14}/>}</span>{command.label}<kbd>{command.shortcut}</kbd></Button>; };
+  return <><nav className="menu-bar relative z-10 flex h-7 shrink-0 items-center border-b border-solid border-border bg-card px-1" aria-label="Application menu" ref={ref}>
+    {menus.map(menu => <div className="menu-anchor relative" key={menu}>
+      <Button variant="ghost" className="h-6 px-3 hex-menu-trigger" aria-expanded={active === menu} aria-haspopup="true" onClick={() => setActive(active === menu ? null : menu)}>{menu}</Button>
+      {active === menu && <div className="menu-dropdown">
+        {menu === "View" ? <>
+          {item('view.sidebar', sidebarVisible)}{item('command.palette')}{item('view.appearance')}
+
+        </> : menu === "File" ? <>
+          {item('connection.new')}{item('query.new')}
+          <Separator className="my-1"/>{item('window.exit')}
+        </> : menu === "Window" ? <>
+          {item('query.new')}{item('tab.close')}{item('tab.closeOthers')}{item('tab.closeAll')}{item('tab.next')}<Separator className="my-1"/>{item('window.minimize')}
+          {item('window.maximize')}
+        </> : menu === "Help" ? item('help.about')
+        : menu === "Database" ? <>{item("database.refresh")}{item("database.backup")}{item("database.restore")}<Separator className="my-1"/><Button variant="ghost" onClick={()=>execute(()=>setComparison("structure"))}><span/>Structure Comparison</Button><Button variant="ghost" onClick={()=>execute(()=>setComparison("data"))}><span/>Data Synchronization</Button></> : menu === "Tools" ? <>{item("data.import")}{item("data.export")}{item("query.history")}{item("query.saved")}</> : <Button variant="ghost" disabled><span/>Undo</Button>}
+      </div>}
+    </div>)}
+  </nav>{comparison==="structure"&&<ComparisonDialog connectionNames={connectionNames} onClose={()=>setComparison(null)}/>}{comparison==="data"&&<DataSyncDialog connectionNames={connectionNames} onClose={()=>setComparison(null)}/>}</>;
+}

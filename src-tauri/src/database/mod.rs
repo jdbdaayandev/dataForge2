@@ -59,7 +59,7 @@ pub async fn database_mysql_probe_saved(mut input: models::MysqlConnectionInput,
     mysql::probe(input).await
 }
 
-mod pool;
+pub(crate) mod pool;
 
 #[tauri::command]
 pub async fn database_mysql_connect(connection_id: String, mut input: models::MysqlConnectionInput, use_saved_password: bool) -> Result<models::MysqlServerInfo, String> {
