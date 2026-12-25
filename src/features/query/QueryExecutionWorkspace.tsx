@@ -24,7 +24,7 @@ import QueryResultPanel from './QueryResultPanel';
 import { splitSqlScript } from './sql-script';
 import { RESULT_LIMITS, loadResultLimit, saveResultLimit } from './result-limit';
 
-export type Run = { progress?: QueryProgress; script?: Run[]; scriptIndex?: number; status: 'running' | 'success' | 'error'; result?: QueryResult; error?: string; diagnostic?: QueryDiagnostic; source?: { draft: string; startLine: number }; database: string | null; input?: QueryInput };
+export type Run = { startedAt?: number; cancelling?: boolean; cancelNotice?: string; progress?: QueryProgress; script?: Run[]; scriptIndex?: number; status: 'running' | 'success' | 'error'; result?: QueryResult; error?: string; diagnostic?: QueryDiagnostic; source?: { draft: string; startLine: number }; database: string | null; input?: QueryInput };
 export function useQueryRuns(tabs: WorkspaceTab[]) {
     const [states, setStates] = useState<Record<string, Run>>({});
     const pending = useRef(new Map<string, string>());
@@ -50,7 +50,7 @@ export function useQueryRuns(tabs: WorkspaceTab[]) {
         const requestId = crypto.randomUUID();
         pending.current.set(id, requestId);
         input = { ...input, requestId };
-        setStates(old => ({ ...old, [id]: { ...old[id], status: 'running', progress: undefined, database: input.database, input } }));
+        setStates(old => ({ ...old, [id]: { ...old[id], status: 'running', startedAt: performance.now(), cancelling: false, cancelNotice: undefined, progress: undefined, database: input.database, input } }));
         try {
             const assessment = await analyzeQuery(input.sql);
             const blocked = policyBlock(readEnvironment(input.connectionId), assessment);
@@ -83,7 +83,7 @@ export function useQueryRuns(tabs: WorkspaceTab[]) {
             const requestId = crypto.randomUUID();
             pending.current.set(id,requestId);
             const statementSource = {...source,startLine:source.startLine+statement.line-1};
-            setStates(old => ({...old,[id]:{status:'running',database:input.database,script:[...results],scriptIndex:results.length}}));
+            setStates(old => ({...old,[id]:{status:'running',startedAt:performance.now(),database:input.database,script:[...results],scriptIndex:results.length}}));
             try {
                 const assessment = await analyzeQuery(statement.sql);
                 const blocked = policyBlock(readEnvironment(input.connectionId), assessment);
@@ -105,9 +105,26 @@ export function useQueryRuns(tabs: WorkspaceTab[]) {
     async function stop(id: string) {
         const requestId = pending.current.get(id);
         if (!requestId) return;
+        if (stopped.current.has(id)) return;
         stopped.current.add(id);
-        try { if (!await cancelQuery(requestId) && pending.current.get(id) === requestId) window.alert('Query is finishing or not yet registered. Try Stop again if still running.'); }
-        catch { window.alert('Cancellation request failed. Query may still be running.'); }
+        const current = () => pending.current.get(id) === requestId && live.current.has(id);
+        setStates(old => ({...old,[id]:{...old[id],cancelling:true,cancelNotice:undefined}}));
+        try {
+            // Registration can race the first cancellation request.
+            for (let attempt = 0; attempt < 5 && current(); attempt++) {
+                if (await cancelQuery(requestId)) return;
+                if (attempt < 4) await new Promise<void>(resolve => setTimeout(resolve, 100));
+            }
+            if (current()) {
+                stopped.current.delete(id);
+                setStates(old => ({...old,[id]:{...old[id],cancelling:false,cancelNotice:'Stop not acknowledged. Query may still be running; retry Stop.'}}));
+            }
+        } catch {
+            if (current()) {
+                stopped.current.delete(id);
+                setStates(old => ({...old,[id]:{...old[id],cancelling:false,cancelNotice:'Cancellation failed. Query may still be running; retry Stop.'}}));
+            }
+        }
     }
     function clear(id: string) { if (!pending.current.has(id)) setStates(old => { const next = {...old}; delete next[id]; return next; }); }
     return { states, run, runScript, stop, clear };
@@ -303,7 +320,7 @@ export default function QueryExecutionWorkspace({ tab, connected, preferences, o
         <div className="df-execution-toolbar" role="toolbar" aria-label="SQL execution">
             <button type="button" disabled={!canRun || !tab.sql.trim()} onClick={() => run(false)}><Play/>Run</button>
             <button type="button" disabled={!canRun || !hasSelection} onClick={() => run(true)}><ListStart/>Run Selected</button>
-            <button type="button" disabled={!busy} title="Stop waiting for this query" onClick={() => void runs.stop(tab.id)}><Square/>Stop</button>
+            <button type="button" disabled={!busy || state?.cancelling} title="Request local query cancellation" onClick={() => void runs.stop(tab.id)}><Square/>{state?.cancelling ? 'Stopping…' : 'Stop'}</button>
             <button type="button" disabled={busy || !tab.sql} onClick={() => { if (window.confirm('Clear this SQL draft?')) onChange(''); }}><Eraser/>Clear</button>
             <button type="button" disabled={busy || !tab.sql.trim()} onClick={formatDraft}><AlignLeft/>Format</button>
             <button type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen(v => !v)}><History/>History</button>

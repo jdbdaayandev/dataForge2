@@ -3,6 +3,7 @@ import { memo, useEffect, useId, useState } from 'react';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import type { Run } from './QueryExecutionWorkspace';
 import QueryResultGrid from './QueryResultGrid';
+import QueryProgressStatus from './QueryProgressStatus';
 
 
 const StableQueryResultGrid = memo(QueryResultGrid);
@@ -13,7 +14,7 @@ export default function QueryResultPanel({ state, maximized, onToggleMaximize, o
     const [active, setActive] = useState<Panel>('Messages');
     const id = useId();
     const preview = state.status === 'running' ? state.progress : undefined;
-    const result = preview?.preview ?? state.result;
+    const result = state.status === 'running' ? preview?.preview : state.result;
     useEffect(() => {
         if (preview) setActive('Result');
         else if(state.status !== 'running' || !state.result) setActive(state.result?.columns.length && state.status !== 'error' ? 'Result' : 'Messages');
@@ -28,7 +29,7 @@ export default function QueryResultPanel({ state, maximized, onToggleMaximize, o
             }}>{tab}</button>)}
             <Button size="compact" variant="outline" type="button" className="df-result-maximize" role="button" aria-label={maximized?"Restore editor":"Maximize results"} title={maximized?"Restore editor":"Maximize results"} onClick={onToggleMaximize}>{maximized?<Minimize2 size={13}/>:<Maximize2 size={13}/>}</Button>
         </div>
-        {preview && <div role="status" className="df-result-summary">Receiving {preview.received.toLocaleString()} rows · preview only (first {preview.preview.rows.length} rows). Export and pagination unlock after completion.</div>}
+        {state.status === 'running' && <QueryProgressStatus startedAt={state.startedAt} progress={preview} cancelling={state.cancelling} notice={state.cancelNotice}/>}
         <div className="df-result-body" id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tabs.indexOf(active)}`}>
             <div className="df-result-grid-pane" hidden={active !== 'Result'}>
                 {result?.columns.length ? <StableQueryResultGrid result={result} onServerPage={onPage} busy={pageDisabled || state.status === 'running'}/> : <div className="df-grid-empty">{state.status === 'running' ? 'Waiting for results…' : 'No tabular result available.'}</div>}

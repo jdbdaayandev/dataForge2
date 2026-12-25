@@ -28,7 +28,7 @@ export interface QueryResult {
     clientElapsedMs?: number;
 }
 type QueryBatch = { columns: QueryResult['columns']; rows: QueryCell[][]; offset: number };
-export type QueryProgress = { received: number; preview: QueryResult };
+export type QueryProgress = { received: number; elapsedMs: number; preview: QueryResult };
 async function streamQuery(input: QueryInput, onProgress: (progress: QueryProgress) => void): Promise<QueryResult> {
     const started = performance.now();
     let firstBatchMs: number | undefined;
@@ -51,7 +51,7 @@ async function streamQuery(input: QueryInput, onProgress: (progress: QueryProgre
         const now = performance.now();
         if (!lastUpdate || now - lastUpdate >= 250) {
             lastUpdate = now;
-            onProgress({ received: rows.length, preview });
+            onProgress({ received: rows.length, elapsedMs: now - started, preview });
         }
         wake?.();
     };
