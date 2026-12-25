@@ -146,6 +146,11 @@ pub async fn database_mysql_execute(input: query::QueryInput) -> Result<query::Q
 }
 
 #[tauri::command]
+pub async fn database_mysql_execute_stream(input: query::QueryInput, on_batch: tauri::ipc::Channel<query::QueryBatch>) -> Result<query::QueryOutput, String> {
+    query::execute_with_channel(input, Some(on_batch)).await
+}
+
+#[tauri::command]
 pub fn database_mysql_cancel(request_id: String) -> Result<bool, String> { query::cancel(request_id) }
 
 mod mutation;

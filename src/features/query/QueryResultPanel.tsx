@@ -1,19 +1,23 @@
 import { Button } from '../../components/ui';
-import { useEffect, useId, useState } from 'react';
+import { memo, useEffect, useId, useState } from 'react';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import type { Run } from './QueryExecutionWorkspace';
 import QueryResultGrid from './QueryResultGrid';
 
+
+const StableQueryResultGrid = memo(QueryResultGrid);
 
 const tabs = ['Result', 'Messages', 'Execution Info'] as const;
 type Panel = typeof tabs[number];
 export default function QueryResultPanel({ state, maximized, onToggleMaximize, onPage, pageDisabled }: { state: Run; maximized: boolean; onToggleMaximize: () => void; onPage:(page:number,limit:number,count:boolean)=>void; pageDisabled:boolean }) {
     const [active, setActive] = useState<Panel>('Messages');
     const id = useId();
-    const result = state.result;
+    const preview = state.status === 'running' ? state.progress : undefined;
+    const result = preview?.preview ?? state.result;
     useEffect(() => {
-        if(state.status !== 'running' || !state.result) setActive(state.result?.columns.length && state.status !== 'error' ? 'Result' : 'Messages');
-    }, [state]);
+        if (preview) setActive('Result');
+        else if(state.status !== 'running' || !state.result) setActive(state.result?.columns.length && state.status !== 'error' ? 'Result' : 'Messages');
+    }, [state.status, state.result, preview?.preview]);
     const message = state.status === 'running' ? 'Executing SQL…' : state.status === 'error' ? state.error ?? 'Query failed.' : 'Statement completed successfully.';
     return <>
         <div className="df-result-tabs" role="tablist" aria-label="Query output">
@@ -24,9 +28,10 @@ export default function QueryResultPanel({ state, maximized, onToggleMaximize, o
             }}>{tab}</button>)}
             <Button size="compact" variant="outline" type="button" className="df-result-maximize" role="button" aria-label={maximized?"Restore editor":"Maximize results"} title={maximized?"Restore editor":"Maximize results"} onClick={onToggleMaximize}>{maximized?<Minimize2 size={13}/>:<Maximize2 size={13}/>}</Button>
         </div>
+        {preview && <div role="status" className="df-result-summary">Receiving {preview.received.toLocaleString()} rows · preview only (first {preview.preview.rows.length} rows). Export and pagination unlock after completion.</div>}
         <div className="df-result-body" id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tabs.indexOf(active)}`}>
             <div className="df-result-grid-pane" hidden={active !== 'Result'}>
-                {result?.columns.length ? <QueryResultGrid result={result} onServerPage={onPage} busy={pageDisabled}/> : <div className="df-grid-empty">{state.status === 'running' ? 'Waiting for results…' : 'No tabular result available.'}</div>}
+                {result?.columns.length ? <StableQueryResultGrid result={result} onServerPage={onPage} busy={pageDisabled || state.status === 'running'}/> : <div className="df-grid-empty">{state.status === 'running' ? 'Waiting for results…' : 'No tabular result available.'}</div>}
             </div>
             {active === 'Messages' && <div className="df-result-details">
                 <div role={state.status === 'error' ? 'alert' : 'status'} className={state.status === 'error' ? 'df-message-error' : ''}>{message}</div>
@@ -38,6 +43,8 @@ export default function QueryResultPanel({ state, maximized, onToggleMaximize, o
                 <dt>Database</dt><dd>{state.database ?? '(none)'}</dd>
                 <dt>Status</dt><dd>{state.status}</dd>
                 <dt>Duration</dt><dd>{result ? `${result.elapsedMs} ms` : '—'}</dd>
+                <dt>Client delivery duration</dt><dd>{result?.clientElapsedMs == null ? '—' : `${result.clientElapsedMs.toFixed(1)} ms`}</dd>
+                <dt>First batch received</dt><dd>{result?.firstBatchMs == null ? '—' : `${result.firstBatchMs.toFixed(1)} ms`}</dd>
                 <dt>Returned rows</dt><dd>{result?.rows.length ?? '—'}</dd>
                 <dt>Affected rows</dt><dd>{result?.affectedRows ?? '—'}</dd>
                 <dt>Last insert ID</dt><dd>{result?.lastInsertId ?? '—'}</dd>

@@ -15,7 +15,7 @@ import { ConnectionSelect } from '../explorer/ConnectionControls';
 import '../explorer/connection-dialog.css';
 import './sql-completion.css';
 import { registerSqlCompletion } from './sql-completion';
-import { executeQuery, cancelQuery, type QueryInput, type QueryResult } from './query.service';
+import { executeQuery, cancelQuery, type QueryInput, type QueryResult, type QueryProgress } from './query.service';
 import type { QueryTab, WorkspaceTab } from '../workspace/useWorkspace';
 import type { Preferences } from '../settings/preferences';
 import './query-execution.css';
@@ -24,7 +24,7 @@ import QueryResultPanel from './QueryResultPanel';
 import { splitSqlScript } from './sql-script';
 import { RESULT_LIMITS, loadResultLimit, saveResultLimit } from './result-limit';
 
-export type Run = { script?: Run[]; scriptIndex?: number; status: 'running' | 'success' | 'error'; result?: QueryResult; error?: string; diagnostic?: QueryDiagnostic; source?: { draft: string; startLine: number }; database: string | null; input?: QueryInput };
+export type Run = { progress?: QueryProgress; script?: Run[]; scriptIndex?: number; status: 'running' | 'success' | 'error'; result?: QueryResult; error?: string; diagnostic?: QueryDiagnostic; source?: { draft: string; startLine: number }; database: string | null; input?: QueryInput };
 export function useQueryRuns(tabs: WorkspaceTab[]) {
     const [states, setStates] = useState<Record<string, Run>>({});
     const pending = useRef(new Map<string, string>());
@@ -50,14 +50,18 @@ export function useQueryRuns(tabs: WorkspaceTab[]) {
         const requestId = crypto.randomUUID();
         pending.current.set(id, requestId);
         input = { ...input, requestId };
-        setStates(old => ({ ...old, [id]: { ...old[id], status: 'running', database: input.database, input } }));
+        setStates(old => ({ ...old, [id]: { ...old[id], status: 'running', progress: undefined, database: input.database, input } }));
         try {
             const assessment = await analyzeQuery(input.sql);
             const blocked = policyBlock(readEnvironment(input.connectionId), assessment);
             if (blocked) throw new Error(blocked);
             if (!source && assessment.requiresConfirmation) throw new Error("Run this query explicitly through Guardian before repeating it.");
             if (stopped.current.has(id) || !live.current.has(id)) throw new Error("Query stopped before execution.");
-            const result = await executeQuery(input);
+            const result = await executeQuery(input, progress => {
+                if (live.current.has(id) && pending.current.get(id) === requestId && !stopped.current.has(id)) {
+                    setStates(old => ({ ...old, [id]: { ...old[id], progress } }));
+                }
+            });
             if (live.current.has(id) && pending.current.get(id) === requestId) setStates(old => ({ ...old, [id]: { status: 'success', result: result.columns.length===0 && result.page && input.page !== 1 && old[id]?.result && old[id].input?.sql===input.sql && old[id].input?.connectionId===input.connectionId && old[id].input?.database===input.database ? {...result,columns:old[id].result!.columns}:result, database: input.database, input } }));
         } catch (error) {
             if (live.current.has(id) && pending.current.get(id) === requestId) setStates(old => ({ ...old, [id]: { status: 'error', error: parseQueryError(error).message, diagnostic: parseQueryError(error), source, database: input.database } }));
@@ -306,7 +310,7 @@ export default function QueryExecutionWorkspace({ tab, connected, preferences, o
             <label className="df-history-record" title="Stores executed SQL locally in plain text"><input type="checkbox" checked={recordHistory} onChange={e => setRecordHistory(e.target.checked)}/>Record history</label>
             <div className="df-query-timeout hex-query-timeout"><label htmlFor={timeoutId}>Timeout</label><ConnectionSelect<string> id={timeoutId} label="Query timeout" disabled={busy} value={String(timeoutSeconds)} options={[15,30,60,120,300].map(n=>({value:String(n),label:`${n}s`}))} onChange={v=>setTimeoutSeconds(Number(v))}/></div>
             <div className="df-query-timeout hex-query-timeout" title="Maximum rows returned for non-pageable SQL; independent of rows per page"><label htmlFor={`${timeoutId}-result-limit`}>Max rows</label><ConnectionSelect<string> id={`${timeoutId}-result-limit`} label="Max rows" disabled={busy || checking || !!warning} value={String(resultLimit)} options={RESULT_LIMITS.map(n=>({value:String(n),label:n.toLocaleString()}))} onChange={v=>{try { saveResultLimit(Number(v)); } catch(error) { setHistoryError(String(error)); }}}/></div>
-            <span role="status">{checking ? 'Analyzing SQL…' : busy ? 'Executing…' : connected ? 'Ready' : 'Offline'}</span>
+            <span role="status">{checking ? 'Analyzing SQL…' : busy ? state?.progress ? `Receiving ${state.progress.received.toLocaleString()} rows…` : 'Executing…' : connected ? 'Ready' : 'Offline'}</span>
         </div>
         {guardianSettings && <section className="hex-guardian-settings">
             <strong>Guardian settings &amp; activity</strong>

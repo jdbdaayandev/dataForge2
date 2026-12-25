@@ -30,6 +30,7 @@ pub struct QueryInput {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+#[derive(Clone)]
 pub struct QueryColumn { name: String, data_type: String }
 
 #[derive(Serialize)]
@@ -49,6 +50,7 @@ pub struct QueryOutput {
     limit: Option<usize>,
     total: Option<u64>,
     has_next: bool,
+    streamed_rows: usize,
 }
 
 fn single_statement(sql: &str) -> Result<&str, String> {
@@ -119,11 +121,32 @@ pub fn cancel(id: String) -> Result<bool, String> {
     }
     Ok(false)
 }
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueryBatch {
+    columns: Vec<QueryColumn>,
+    rows: Vec<Vec<Cell>>,
+    offset: usize,
+}
+
+fn flush_batch(output: &mut QueryOutput, channel: &tauri::ipc::Channel<QueryBatch>) -> Result<(), String> {
+    if output.rows.is_empty() { return Ok(()); }
+    let rows = std::mem::take(&mut output.rows);
+    let count = rows.len();
+    channel.send(QueryBatch { columns: output.columns.clone(), rows, offset: output.streamed_rows })
+        .map_err(|_| "Query result delivery failed; partial results discarded.".to_string())?;
+    output.streamed_rows += count;
+    Ok(())
+}
+
 pub async fn execute(input: QueryInput) -> Result<QueryOutput, String> {
+    execute_with_channel(input, None).await
+}
+pub async fn execute_with_channel(input: QueryInput, channel: Option<tauri::ipc::Channel<QueryBatch>>) -> Result<QueryOutput, String> {
     let seconds = input.timeout_seconds.unwrap_or(60).clamp(1, 3600);
     let duration = std::time::Duration::from_secs(seconds);
     let timeout_error = || serde_json::json!({"kind":"timeout","message":"Query timed out. Server-side effects may already have occurred; verify before retrying."}).to_string();
-    let Some(id) = input.request_id.clone() else { return tokio::time::timeout(duration, execute_inner(input)).await.map_err(|_| timeout_error())?; };
+    let Some(id) = input.request_id.clone() else { return tokio::time::timeout(duration, execute_inner(input, channel)).await.map_err(|_| timeout_error())?; };
     if id.is_empty() || id.len() > 128 { return Err("Invalid request ID.".into()); }
     let (tx, rx) = oneshot::channel();
     {
@@ -135,11 +158,11 @@ pub async fn execute(input: QueryInput) -> Result<QueryOutput, String> {
     tokio::select! {
         biased;
         _ = rx => Err(serde_json::json!({"kind":"cancelled","message":"Query stopped locally. Server-side effects may already have occurred; verify before retrying."}).to_string()),
-        result = tokio::time::timeout(duration, execute_inner(input)) => result.map_err(|_| timeout_error())?,
+        result = tokio::time::timeout(duration, execute_inner(input, channel)) => result.map_err(|_| timeout_error())?,
     }
 }
 
-async fn execute_inner(input: QueryInput) -> Result<QueryOutput, String> {
+async fn execute_inner(input: QueryInput, channel: Option<tauri::ipc::Channel<QueryBatch>>) -> Result<QueryOutput, String> {
     let sql = single_statement(&input.sql)?;
     let paging = input.page.is_some() && pageable(sql);
     if input.page.unwrap_or(1) > 1 && !paging { return Err("This statement cannot be safely paginated.".into()); }
@@ -165,8 +188,9 @@ async fn execute_inner(input: QueryInput) -> Result<QueryOutput, String> {
         let row = (&mut *conn).fetch_one(count_sql.as_str()).await.map_err(query_error)?;
         Some(row.try_get::<u64,_>(0).map_err(query_error)?)
     } else { None };
-    let mut output = QueryOutput { columns: vec![], rows: vec![], affected_rows: "0".into(), last_insert_id: "0".into(), elapsed_ms: 0, truncated: false, page: paging.then_some(page), limit: paging.then_some(limit), total, has_next: false };
+    let mut output = QueryOutput { columns: vec![], rows: vec![], affected_rows: "0".into(), last_insert_id: "0".into(), elapsed_ms: 0, truncated: false, page: paging.then_some(page), limit: paging.then_some(limit), total, has_next: false, streamed_rows: 0 };
     let mut bytes = 0usize;
+    let mut batch_start_bytes = 0usize;
     // Text protocol preserves decimal and large integer values without JS rounding.
     let mut stream = (&mut *conn).fetch_many(if paging { paged_sql.as_str() } else { sql });
     while let Some(item) = stream.try_next().await.map_err(query_error)? {
@@ -179,7 +203,7 @@ async fn execute_inner(input: QueryInput) -> Result<QueryOutput, String> {
                 if output.columns.is_empty() {
                     output.columns = row.columns().iter().map(|c| QueryColumn { name: c.name().into(), data_type: c.type_info().name().into() }).collect();
                 }
-                if output.rows.len() >= if paging { limit } else { cap } { if paging { output.has_next = true; } else { output.truncated = true; } break; }
+                if output.streamed_rows + output.rows.len() >= if paging { limit } else { cap } { if paging { output.has_next = true; } else { output.truncated = true; } break; }
                 // Account for cell/container overhead as well as worst-case JSON escaping.
                 bytes = bytes.saturating_add(32).saturating_add(row.len().saturating_mul(48));
                 if bytes > byte_budget { output.truncated = true; break; }
@@ -202,10 +226,19 @@ async fn execute_inner(input: QueryInput) -> Result<QueryOutput, String> {
                 }
                 if bytes > byte_budget { output.truncated = true; break; }
                 output.rows.push(cells);
+                if let Some(channel) = channel.as_ref() {
+                    let (batch_rows, batch_bytes) = if output.streamed_rows == 0 { (256, 512 * 1024) } else { (2048, 2 * 1024 * 1024) };
+                    if output.rows.len() >= batch_rows || bytes.saturating_sub(batch_start_bytes) >= batch_bytes {
+                        flush_batch(&mut output, channel)?;
+                        batch_start_bytes = bytes;
+                        tokio::task::yield_now().await;
+                    }
+                }
             }
         }
     }
     drop(stream);
+    if let Some(channel) = channel.as_ref() { flush_batch(&mut output, channel)?; }
     output.elapsed_ms = started.elapsed().as_millis() as u64;
     Ok(output)
 }
