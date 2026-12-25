@@ -232,3 +232,5 @@ pub async fn database_backup_pick_destination(compressed:bool)->Result<Option<St
 pub mod backup_jobs;
 
 pub mod comparison;
+
+pub mod object_management;

@@ -1,0 +1,9 @@
+.hx-procedure{display:flex;flex:1;flex-direction:column;min-height:0;min-width:0;overflow:hidden;font-size:11px}
+.hx-procedure-toolbar{display:flex;align-items:center;gap:6px;padding:4px 8px;border-bottom:1px solid var(--app-border)}
+.hx-procedure-mode{margin-left:auto;color:var(--app-muted)}
+.hx-procedure-body{position:relative;flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}
+.hx-procedure-body>.df-sql-editor{flex:1;min-height:0;height:100%}
+.hx-procedure-body>p,.hx-procedure-body>dl{margin:12px;overflow-wrap:anywhere}
+.hx-procedure-body dl>div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;padding:8px;border-bottom:1px solid var(--app-border)}
+.hx-procedure-body dd{margin:0;white-space:pre-wrap}
+.hx-procedure-form{padding:8px;display:grid;gap:8px;border-bottom:1px solid var(--app-border);max-height:45vh;overflow:auto}.hx-procedure-form label{display:flex;align-items:center;gap:8px}.hx-procedure-form input:not([type=checkbox]){background:var(--app-bg);color:inherit;border:1px solid var(--app-border);padding:4px;min-width:0}.hx-procedure-form pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:8px;border:1px solid var(--app-border)}

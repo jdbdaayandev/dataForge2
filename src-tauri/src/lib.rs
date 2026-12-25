@@ -26,6 +26,12 @@ pub fn run() {
         database::comparison::comparison_record,
         database::comparison::comparison_sync_data,
         database::comparison::comparison_save_report,
+        database::object_management::database_object_definition,
+        database::object_management::database_procedure_change,
+        database::object_management::database_procedure_parameters,
+        database::object_management::database_procedure_call,
+        database::object_management::database_managed_object_change,
+        database::object_management::database_object_dependencies,
     ])
         .run(tauri::generate_context!())
         .expect("Error while running DataForge 2");
