@@ -1,0 +1,11 @@
+# Phase 11 acceptance checklist (not executed)
+- Run npm run typecheck and cargo test --lib; launch Tauri.
+- Verify Database menu only, no trigger hover, both dialogs open offline and start blank.
+- Compare same-server and cross-server disposable schemas; verify missing, different and identical tables.
+- Save structure and data comparison reports; inspect JSON counts, workspace paths and absence of row values.
+- Create missing table, test stale source and existing target rejection; verify execution report.
+- Compare integer PK InnoDB tables; test insert/update, opt-in delete, stale fingerprints, rollback on error.
+- Verify execution report reflects committed counts or failure/uncertain state, not planned counts.
+- Test unwritable workspace, repeated saves, changed workspace, empty differences, closed connections.
+- Test MySQL 5.6/5.7/8.x and MariaDB separately. Do not use production data until verified.
+- Outstanding: ALTER/DROP planning, composite keys, full difference pagination, live cancellation, full SQL preview and concurrent snapshot guarantees.

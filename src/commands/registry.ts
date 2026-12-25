@@ -12,6 +12,7 @@ export const commandDefinitions = [
   { id: 'data.export', label: 'Export' },
   { id: 'database.backup', label: 'Backup' },
   { id: 'database.restore', label: 'Restore' },
+  { id: 'database.compare', label: 'Structure Comparison' },
   { id: 'database.refresh', label: 'Refresh' },
   { id: 'query.history', label: 'History' },
   { id: 'query.saved', label: 'Saved SQL' },

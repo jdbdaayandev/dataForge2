@@ -8,7 +8,7 @@ export default function CommandPalette({close}: {close: () => void}) {
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
   const input = useRef<HTMLInputElement>(null);
-  const results = commands.filter(c => c.id !== 'command.palette' && enabled(c.id) && `${c.label} ${c.id}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const results = commands.filter(c => c.id !== 'command.palette' && c.id !== 'database.compare' && enabled(c.id) && `${c.label} ${c.id}`.toLowerCase().includes(query.trim().toLowerCase()));
   useEffect(() => { input.current?.focus(); }, []);
   useEffect(() => { document.getElementById(`command-option-${index}`)?.scrollIntoView({block:'nearest'}); }, [index]);
   const run = (id: CommandId) => { close(); void execute(id); };
