@@ -4,12 +4,13 @@ const root = path.resolve(__dirname, '..');
 const lib = path.join(root,'src-tauri/src/lib.rs');
 const mysql = path.join(root,'src-tauri/src/database/mysql.rs');
 let l=fs.readFileSync(lib,'utf8'), m=fs.readFileSync(mysql,'utf8');
-const command='account_administration::database_create_account';
+for (const command of ['account_administration::database_create_account','account_administration::database_change_account_password']) {
 if(!l.includes('mod account_administration;')) l='mod account_administration;\n'+l;
 if(!l.includes(command)) {
  const anchor='tauri::generate_handler![';
  if(l.split(anchor).length!==2) throw Error('Cannot locate unique command registry; no changes written.');
  l=l.replace(anchor,anchor+command+', ');
+}
 }
 if(!m.includes('options.disable_statement_logging()')) {
  const anchor='Ok(options)';

@@ -35,9 +35,45 @@ pub async fn database_create_account(window: tauri::WebviewWindow, connection_id
     }
 }
 
+// Legacy servers use SET PASSWORD; modern MySQL uses ALTER USER.
+fn password_statement(user: &str, host: &str, password: &str, legacy: bool) -> Result<String, String> {
+    statement(user, host, password)?;
+    if legacy {
+        Ok(format!("SET PASSWORD FOR '{}'@'{}' = PASSWORD('{}')", user, host, password))
+    } else {
+        Ok(format!("ALTER USER '{}'@'{}' IDENTIFIED BY '{}'", user, host, password))
+    }
+}
+
+#[tauri::command]
+pub async fn database_change_account_password(window: tauri::WebviewWindow, connection_id: String, user: String, host: String, password: String, confirmed: bool) -> Result<(), String> {
+    if window.label() != "main" || !confirmed { return Err("Password change requires confirmation in the main window.".into()); }
+    statement(&user, &host, &password)?;
+    let pool = pool::get(&connection_id).await?;
+    let result = tokio::time::timeout(Duration::from_secs(30), async {
+        let version: String = sqlx::query_scalar("SELECT VERSION()").fetch_one(&pool).await.map_err(|_| ())?;
+        let mut parts = version.split('.');
+        let major = parts.next().and_then(|v| v.parse::<u32>().ok()).ok_or(())?;
+        let minor = parts.next().and_then(|v| v.parse::<u32>().ok()).ok_or(())?;
+        let legacy = version.to_ascii_lowercase().contains("mariadb") || (major, minor) < (5, 7);
+        let sql = password_statement(&user, &host, &password, legacy).map_err(|_| ())?;
+        sqlx::raw_sql(&sql).execute(&pool).await.map(|_| ()).map_err(|_| ())
+    }).await;
+    match result {
+        Ok(Ok(())) => Ok(()),
+        Ok(Err(())) => Err("Password change not confirmed. Check account, permissions, authentication plugin and server password policy.".into()),
+        Err(_) => Err("Password change timed out; outcome unknown. Verify before retrying.".into()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test] fn password_sql() {
+        assert_eq!(password_statement("demo", "localhost", "LongPassword!42", true).unwrap(), "SET PASSWORD FOR 'demo'@'localhost' = PASSWORD('LongPassword!42')");
+        assert_eq!(password_statement("demo", "localhost", "LongPassword!42", false).unwrap(), "ALTER USER 'demo'@'localhost' IDENTIFIED BY 'LongPassword!42'");
+        assert!(password_statement("demo", "x'", "LongPassword!42", false).is_err());
+    }
     #[test] fn valid_account() { assert_eq!(statement("demo", "localhost", "LongPassword!42").unwrap(), "CREATE USER 'demo'@'localhost' IDENTIFIED BY 'LongPassword!42'"); }
     #[test] fn rejects_injection() { for (u,h,p) in [("x'", "localhost", "LongPassword!42"), ("demo", "x';--", "LongPassword!42"), ("demo", "localhost", "LongPassword'42"), ("demo", "localhost", "LongPassword\\42")] { assert!(statement(u,h,p).is_err()); } }
     #[test] fn rejects_short_password() { assert!(statement("demo", "localhost", "short").is_err()); }
