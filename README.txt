@@ -1,9 +1,4 @@
-Hexora Phase 15.2.3 — Query workspace context
-Extract over the project root after Phase 15.2.2. No Rust changes.
-Run npm run typecheck and npm run tauri dev.
-Choose a connection, connect if needed, leave Database as No default database.
-Run CREATE DATABASE hexora_context_test; SHOW DATABASES; as a script and review Guardian.
-Use fully qualified table names when no default database is selected.
-USE, transactions and routines in scripts remain unsupported because each statement uses a separate session. Existing Guardian recovery and production policies remain in effect.
-Switching connection clears the selected database and prior results, preserves SQL draft, and asks confirmation for nonempty SQL.
-Syntax and splitter tests passed; full typecheck and live UI/database testing pending.
+Hexora 15.5.1 — benchmark reporting
+Extract into project root. No app source changes or dependencies.
+Run node scripts/hexora-benchmark.cjs --self-test.
+Use existing benchmark_records table. Run SELECT * FROM benchmark_records LIMIT 1000; then 10000 and 100000. Set Max rows to match. Warm up once, then record five displayed execution times per query in samples JSON, in milliseconds (0.850s = 850). Verify row counts separately. Use same connection/build/hardware. For exports, time from confirmation until completed, verify file row counts and use the same 100000 records. For dump use Structure and Data. For cancellation run SELECT SLEEP(30), time from Stop until ready; verify a subsequent query succeeds. Record five measurements for each operation. Do not use production. Baselines are historical single measurements, provisional; replace with five-run medians from a known-good build when available. Empty sample arrays are omitted. Run node scripts/hexora-benchmark.cjs scripts/hexora-benchmark.samples.json. REVIEW means median exceeds baseline by more than 20%; not proof of regression. Exit 2 on REVIEW. No automatic GUI timing or memory profiling in this phase. Report file is generated in current directory.

@@ -1,0 +1,5 @@
+{
+  "environment": "Fill in database version, hardware and build mode",
+  "baselineMs": {"query1000":56,"query10000":88,"query100000":850},
+  "samples": {"query1000":[],"query10000":[],"query100000":[],"csv100000":[],"json100000":[],"xlsx100000":[],"sqlDump100000":[],"cancelLatency":[]}
+}
