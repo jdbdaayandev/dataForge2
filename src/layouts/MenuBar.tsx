@@ -33,7 +33,7 @@ export default function MenuBar({sidebarVisible,connectionNames = {}}: Props) {
   const item = (id: CommandId, checked = false) => { const command = commands.find(c => c.id === id)!; return <Button variant="ghost" disabled={!enabled(id)} onClick={() => execute(() => {void run(id);})}><span>{checked && <Check size={14}/>}</span>{command.label}<kbd>{command.shortcut}</kbd></Button>; };
   return <><nav className="menu-bar relative z-10 flex h-7 shrink-0 items-center border-b border-solid border-border bg-card px-1" aria-label="Application menu" ref={ref}>
     {menus.map(menu => <div className="menu-anchor relative" key={menu}>
-      <Button variant="ghost" className="h-6 px-3 hex-menu-trigger" aria-expanded={active === menu} aria-haspopup="true" onClick={() => setActive(active === menu ? null : menu)}>{menu}</Button>
+      <Button variant="ghost" className="h-6 px-3 hex-menu-trigger" aria-expanded={active === menu} aria-haspopup="true" onPointerEnter={(event) => { if (event.pointerType === "mouse" || event.pointerType === "pen") setActive(current => current === null ? null : menu); }} onClick={() => setActive(current => current === menu ? null : menu)}>{menu}</Button>
       {active === menu && <div className="menu-dropdown">
         {menu === "View" ? <>
           {item('view.sidebar', sidebarVisible)}{item('command.palette')}{item('view.appearance')}
