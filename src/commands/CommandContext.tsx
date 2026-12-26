@@ -1,7 +1,7 @@
 import { editorActions, loadEditorBindings, saveEditorBindings, defaultEditorBindings, type EditorBindings } from './editor-shortcuts';
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { commands, matchesShortcut, type CommandId, type CommandHandlers } from './registry';
-import { Dialog, Button } from '../components/ui';
+import { Dialog, Button, Input, Select } from '../components/ui';
 import './shortcuts.css';
 
 type CommandContextValue = { enabled: (id: CommandId) => boolean; execute: (id: CommandId) => Promise<void>; busy: CommandId | null; error: string; clearError: () => void };
@@ -65,14 +65,13 @@ export function CommandProvider({handlers, modalOpen, children}: {handlers: Comm
   const close = () => setShortcutOpen(false);
   const visible = commands.filter(c => c.shortcut && `${c.label} ${c.shortcut}`.toLowerCase().includes(filter.trim().toLowerCase()));
   return <Context.Provider value={{enabled, execute, busy, error, clearError: () => setError('')}}>{children}
-    {shortcutOpen && <Dialog open title="Keyboard shortcuts" onClose={close} footer={<Button onClick={close}>Close</Button>}>
-      <div className="hex-shortcuts"><input autoFocus aria-label="Filter keyboard shortcuts" placeholder="Search shortcuts..." value={filter} onChange={e=>setFilter(e.target.value)}/>
-      <div className="hex-shortcuts-list">{visible.length ? visible.map(c=><div className="hex-shortcut-row" key={c.id}><span>{c.label}</span><span className="hex-shortcut-keys">{c.shortcut!.split('+').map((key,i)=><kbd key={i}>{key}</kbd>)}</span></div>) : <p>No matching shortcuts.</p>}</div>
+    {shortcutOpen && <Dialog open title="Keyboard shortcuts" onClose={close} footer={<><Button variant="outline" onClick={()=>updateBindings(defaultEditorBindings())}>Reset editor shortcuts</Button><Button variant="primary" onClick={close}>Close</Button></>}>
+      <div className="hex-shortcuts"><Input autoFocus aria-label="Filter keyboard shortcuts" placeholder="Search shortcuts..." value={filter} onChange={e=>setFilter(e.target.value)}/>
+      <strong>Application shortcuts</strong><div className="hex-shortcuts-list">{visible.length ? visible.map(c=><div className="hex-shortcut-row" key={c.id}><span>{c.label}</span><span className="hex-shortcut-keys">{c.shortcut!.split('+').map((key,i)=><kbd key={i}>{key}</kbd>)}</span></div>) : <p>No matching shortcuts.</p>}</div>
       <p>Some shortcuts require an active tab or connection.</p>
       <strong>SQL editor shortcuts</strong>
-      {editorActions.filter(a=>`${a.label} ${bindings[a.id]}`.toLowerCase().includes(filter.trim().toLowerCase())).map(a=><label className="hex-shortcut-row" key={a.id}><span>{a.label}</span><select aria-label={a.label} value={bindings[a.id]} onChange={e=>updateBindings({...bindings,[a.id]:e.target.value})}>{a.options.map(option=><option key={option}>{option}</option>)}</select></label>)}
+      {editorActions.filter(a=>`${a.label} ${bindings[a.id]}`.toLowerCase().includes(filter.trim().toLowerCase())).map(a=><div className="hex-shortcut-row" key={a.id}><span>{a.label}</span><Select size="compact" label={a.label} value={bindings[a.id]} onChange={value=>updateBindings({...bindings,[a.id]:value})} options={a.options.map(option=>({value:option,label:option}))}/></div>)}
       {bindingError && <p role="alert">{bindingError}</p>}
-      <Button onClick={()=>updateBindings(defaultEditorBindings())}>Reset editor shortcuts</Button>
       <p>Editor shortcuts apply while SQL text has focus. Find, replace, autocomplete and comments use Monaco defaults.</p></div>
     </Dialog>}
   </Context.Provider>;
