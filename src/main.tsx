@@ -6,6 +6,7 @@ import { StartupBoundary, StartupScreen } from './components/StartupBoundary';
 import './styles/menu-controls.css';
 import './styles/feedback.css';
 import './styles/startup-recovery.css';
+import './styles/ui-density.css';
 
 const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);
 function render(node: React.ReactNode) { root.render(node); }

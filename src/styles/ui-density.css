@@ -1,0 +1,32 @@
+/* Phase 16.6.2 — compact desktop rhythm; no theme or row geometry changes. */
+:root {
+  --df-ui-gap: 6px;
+  --df-ui-small-text: 11px;
+  --df-ui-tree-height: 24px;
+}
+.app-shell .df-advanced-toolbar .toolbar-button {
+  gap: 5px;
+  line-height: 1.25;
+}
+.app-shell .df-advanced-toolbar .toolbar-button svg { flex-shrink: 0; }
+.app-shell .explorer .df-schema-entry,
+.app-shell .explorer .df-schema-name,
+.app-shell .explorer .df-tree-toggle,
+.app-shell .explorer .df-table-node { min-height: var(--df-ui-tree-height); line-height: 1.35; }
+.app-shell .explorer .df-schema-chevron { height: var(--df-ui-tree-height); }
+.app-shell .df-tabbar-shell .df-tab-group .df-tab { gap: var(--df-ui-gap); }
+.app-shell .df-tabbar-shell .df-tab-group .df-tab-close {
+  width: 20px; height: 20px; border-radius: 3px;
+}
+.app-shell .df-tabbar-shell .df-tab-group .df-tab-close:hover { background: var(--app-secondary); }
+.app-shell .df-grid-header .df-grid-heading { gap: 5px; }
+.app-shell .df-grid-data .df-grid-cell { font-variant-numeric: tabular-nums; }
+.app-shell .df-grid-pagination.df-pagination-inline { align-items: center; }
+.app-shell .df-grid-pagination.df-pagination-inline .df-pagination-jump,
+.app-shell .df-grid-pagination.df-pagination-inline .df-pagination-page-size { align-items: center; }
+.app-shell .status-bar.df-status { font-size: var(--df-ui-small-text); line-height: 1.3; }
+.app-shell .status-bar .df-status-item { gap: var(--df-ui-gap); }
+/* Preserve compact, wide and workspace dialog-specific sizing. */
+dialog.df-dialog:not([data-size="compact"]):not([data-size="wide"]):not([data-size="workspace"]) > .df-dialog-header,
+dialog.df-dialog:not([data-size="compact"]):not([data-size="wide"]):not([data-size="workspace"]) > .df-dialog-footer { padding-inline: 16px; }
+dialog.df-dialog:not([data-size="compact"]):not([data-size="wide"]):not([data-size="workspace"]) > .df-dialog-body { padding-inline: 16px; }
