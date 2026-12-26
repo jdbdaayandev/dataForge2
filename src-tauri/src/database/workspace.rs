@@ -79,3 +79,6 @@ pub async fn workspace_stream_result(app: AppHandle, action: String, id: String,
         _ => Err("Unknown export action".into())
     }
 }
+
+#[tauri::command]
+pub async fn workspace_direct_query_export(app: AppHandle, input: super::query::QueryInput, options: super::query::DirectOptions, progress: tauri::ipc::Channel<u64>) -> Result<String,String> { super::query::direct_export(app,input,options,progress).await }

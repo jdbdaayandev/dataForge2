@@ -1,4 +1,5 @@
-import { recoveryRequired, setRecoveryRequired, needsRecovery, createRecovery, readActivity, recordActivity, clearActivity } from '../guardian/recovery';
+import { planRecovery } from '../guardian/recovery-plan';
+import { createRecovery, readActivity, recordActivity, clearActivity } from '../guardian/recovery';
 import { environments, readEnvironment, writeEnvironment, policyBlock, type Environment } from '../guardian/environment';
 import { analyzeQuery, estimateImpact, type GuardianImpact, type GuardianAssessment } from '../guardian/guardian.service';
 import './guardian-warning.css';
@@ -188,18 +189,17 @@ export default function QueryExecutionWorkspace({ tab, connected, preferences, o
     const [recoveryBusy, setRecoveryBusy] = useState(false);
     const recoveryLock = useRef(false);
     const [recoveryError, setRecoveryError] = useState('');
-    const [recoveryAck, setRecoveryAck] = useState(false);
+    const recoveryPlan = warning ? planRecovery(warning.input.sql, warning.input.database) : null;
     const [guardianSettings, setGuardianSettings] = useState(false);
-    const [requireRecovery, setRequireRecovery] = useState(() => { try { return recoveryRequired(); } catch { return true; } });
     const [activityVersion, refreshActivity] = useState(0);
     const activity = guardianSettings ? (() => { try { return readActivity(); } catch { return []; } })() : [];
     void activityVersion;
     async function backupWarning() {
-        if (!warning || !warning.input.database || recoveryLock.current) return;
+        if (!warning || !recoveryPlan || recoveryLock.current) return;
         recoveryLock.current = true;
-        setRecoveryBusy(true); setRecoveryError(''); setRecoveryPath(''); setRecoveryAck(false);
+        setRecoveryBusy(true); setRecoveryError(''); setRecoveryPath('');
         try {
-            const path = await createRecovery(warning.input.connectionId, warning.input.database);
+            const path = await createRecovery(warning.input.connectionId, recoveryPlan);
             if (active.current) setRecoveryPath(path);
             recordActivity(warning.assessment, 'backup-completed');
         } catch (error) { if (active.current) setRecoveryError(String(error)); recordActivity(warning.assessment, 'backup-failed'); }
@@ -227,8 +227,6 @@ export default function QueryExecutionWorkspace({ tab, connected, preferences, o
     function cancelWarning() { if (recoveryLock.current) return; if (warning) recordActivity(warning.assessment, 'cancelled'); dismissWarning(); }
     function approveWarning() {
         if (!warning || !guardLock.current || recoveryLock.current) return;
-        try { if (needsRecovery(warning.assessment) && ((recoveryRequired() && !recoveryPath) || !recoveryAck)) return; }
-        catch { setRecoveryError('Recovery settings unavailable. Execution blocked.'); return; }
         const { input, source } = warning;
         try {
             const blocked = policyBlock(readEnvironment(input.connectionId), warning.assessment);
@@ -280,8 +278,7 @@ export default function QueryExecutionWorkspace({ tab, connected, preferences, o
             }
             const latest = context.current;
             if (!active.current || !latest.connected || latest.id !== tab.id || latest.connectionId !== input.connectionId || latest.database !== input.database) { guardLock.current = false; return; }
-            setRecoveryPath(''); setRecoveryError(''); setRecoveryAck(false);
-            try { setRequireRecovery(recoveryRequired()); } catch { setRequireRecovery(true); }
+            setRecoveryPath(''); setRecoveryError('');
             setWarning({ input, source, assessment, impact, impactError });
         } catch (error) {
             guardLock.current = false;
@@ -301,15 +298,15 @@ export default function QueryExecutionWorkspace({ tab, connected, preferences, o
             <pre>{warning.input.sql}</pre>
             <ul>{warning.assessment.reasons.map((reason, i) => <li key={i}>{reason}</li>)}</ul>
             {!warning.assessment.analysisComplete && <p>Analysis is advisory and cannot certify this SQL as safe.</p>}
-            {needsRecovery(warning.assessment) && <section className="hex-recovery-panel">
-                <strong>Recovery checkpoint</strong>
-                <p>Back up visible tables and schema objects in the selected database. Other databases, hidden objects and concurrent changes may not be covered. Restore is not verified.</p>
-                <button type="button" disabled={recoveryBusy || !warning.input.database || !!recoveryPath} onClick={() => void backupWarning()}>{recoveryBusy ? 'Creating backup…' : 'Create recovery backup'}</button>
-                {recoveryPath && <p className="hex-recovery-path">Backup completed: {recoveryPath}</p>}
-                {recoveryError && <p role="alert">{recoveryError}</p>}
-                <label><input type="checkbox" checked={recoveryAck} disabled={recoveryBusy || (requireRecovery && !recoveryPath)} onChange={e=>setRecoveryAck(e.target.checked)}/> I understand this is not a guaranteed rollback.</label>
-            </section>}
-            <footer><button type="button" autoFocus disabled={recoveryBusy} onClick={cancelWarning}>Cancel</button><button type="button" disabled={recoveryBusy || (needsRecovery(warning.assessment) && (!recoveryAck || (requireRecovery && !recoveryPath)))} className="hex-guardian-apply" onClick={approveWarning}>Execute Anyway</button></footer>
+            <section className="hex-recovery-panel">
+                <strong>Recovery backup <span className="hex-recovery-optional">Optional</span></strong>
+                {recoveryPlan ? <><p>{recoveryPlan.note}</p><p className="hex-recovery-target">{recoveryPlan.tables ? recoveryPlan.tables.map(t => `${recoveryPlan.database}.${t}`).join(', ') : recoveryPlan.database + ' · database scope'}</p>
+                <button type="button" disabled={recoveryBusy || !!recoveryPath} onClick={() => void backupWarning()}>{recoveryBusy ? 'Creating backup…' : recoveryPath ? 'Backup created' : 'Create backup'}</button></> : <p>No reliable backup scope available.</p>}
+                {recoveryPath && <p className="hex-recovery-path">Saved: {recoveryPath}</p>}
+                {recoveryError && <p role="alert">Backup failed: {recoveryError}. Retry or explicitly execute without backup.</p>}
+                <p>Local SQL archive; restore is not verified.</p>
+            </section>
+            <footer><button type="button" autoFocus disabled={recoveryBusy} onClick={cancelWarning}>Cancel</button><button type="button" disabled={recoveryBusy} className="hex-guardian-apply" onClick={approveWarning}>{recoveryPath ? 'Execute' : 'Execute without backup'}</button></footer>
         </dialog>}
         <div className="df-query-header hex-query-context">
             {contextControls(busy || checking || !!warning)}
@@ -331,7 +328,6 @@ export default function QueryExecutionWorkspace({ tab, connected, preferences, o
         </div>
         {guardianSettings && <section className="hex-guardian-settings">
             <strong>Guardian settings &amp; activity</strong>
-            <label><input type="checkbox" checked={requireRecovery} disabled={busy || checking || !!warning} onChange={e=>{const value=e.target.checked; if(!value && !window.confirm('Allow high-risk queries without a recovery backup?')) return; try {setRecoveryRequired(value);setRequireRecovery(value);} catch(error){setHistoryError(String(error));}}}/> Require recovery backup for high, critical and unknown risk</label>
             <div><button type="button" onClick={()=>refreshActivity(n=>n+1)}>Refresh</button> <button type="button" onClick={()=>{if(window.confirm('Clear local Guardian activity?')) {try {clearActivity();refreshActivity(n=>n+1);}catch(error){setHistoryError(String(error));}}}}>Clear activity</button></div>
             <p>Local decision history (up to 200 entries). Approval is not proof of execution.</p>
             <div className="hex-guardian-activity">{activity.length ? activity.map((a,i)=><div key={i}>{new Date(a.at).toLocaleString()} · {a.kind} · {a.risk} · {a.decision}</div>) : 'No activity recorded.'}</div>

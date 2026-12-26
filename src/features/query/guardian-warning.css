@@ -38,3 +38,8 @@
 .hex-query-context .df-connection-options { z-index:100; }
 .hex-query-context > button:not(.df-button) { border:1px solid var(--app-border); border-radius:4px; padding:4px 8px; background:var(--app-surface); color:var(--app-foreground); }
 .hex-query-context > button:disabled { opacity:.45; }
+.hex-recovery-panel { border-radius:6px; gap:8px; }
+.hex-recovery-panel > strong { display:flex; align-items:center; justify-content:space-between; }
+.hex-recovery-optional { font-weight:400; opacity:.7; }
+.hex-recovery-target { font-family:monospace; overflow-wrap:anywhere; }
+.hex-recovery-panel > button { align-self:flex-start; }

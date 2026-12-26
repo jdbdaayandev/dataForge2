@@ -63,7 +63,7 @@ fn tokens(sql: &str) -> Result<Vec<Vec<String>>, &'static str> {
                 if out.len() > 256 { return Err("Too many statements for advisory analysis."); }
                 i += 1;
             }
-            b'(' | b')' | b'=' | b'*' | b',' | b'.' => { first.push((b[i] as char).to_string()); i += 1; }
+            b'(' | b')' | b'=' | b'*' | b',' | b'.' | b'<' | b'>' | b'!' => { first.push((b[i] as char).to_string()); i += 1; }
             c if c.is_ascii_alphanumeric() || c == b'_' || c == b'$' => {
                 let start = i;
                 while i < b.len() && (b[i].is_ascii_alphanumeric() || b[i] == b'_' || b[i] == b'$') { i += 1; }
@@ -143,7 +143,18 @@ fn simple_select(t: &[String]) -> bool {
     let projection = &t[1..from];
     if !(projection.len() == 1 && projection[0] == "*") &&
         !(projection.len() % 2 == 1 && projection.iter().enumerate().all(|(i,v)| if i%2==0 { name(v) } else { v == "," })) { return false; }
-    let tail = &t[from+2..];
+    let mut tail = &t[from+2..];
+    // Recognize a single column-to-integer comparison; never accept arbitrary expressions.
+    if tail.first().map(String::as_str) == Some("WHERE") {
+        if tail.len() < 4 || !name(&tail[1]) { return false; }
+        let op = tail[2].as_str();
+        let mut end = 3;
+        if matches!(op, "<" | ">" | "!") && tail.get(end).map(String::as_str) == Some("=") { end += 1; }
+        else if op == "<" && tail.get(end).map(String::as_str) == Some(">") { end += 1; }
+        else if !matches!(op, "=" | "<" | ">") { return false; }
+        if !tail.get(end).map_or(false, |v| number(v)) { return false; }
+        tail = &tail[end+1..];
+    }
     tail.is_empty() || (tail.len()==2 && tail[0]=="LIMIT" && number(&tail[1]))
 }
 
@@ -202,6 +213,11 @@ mod tests {
     #[test] fn outer_where() { for sql in ["UPDATE t SET x=1 WHERE id=2", "DELETE FROM t WHERE id IN (SELECT id FROM s WHERE x=1)"] { assert_eq!(analyze(sql).risk, RiskLevel::High); } }
     #[test] fn mixed_modification() { assert_eq!(analyze("SHOW TABLES; DELETE FROM t").risk, RiskLevel::Critical); }
     #[test] fn simple_reads() { for sql in ["SELECT 1", "SELECT * FROM tbl_user", "SELECT id,email FROM tbl_user LIMIT 10"] { let a=analyze(sql); assert_eq!(a.risk,RiskLevel::Low); assert!(!a.requires_confirmation); } }
+    #[test] fn filtered_reads() {
+        for sql in ["SELECT * FROM benchmark_records WHERE id > 1000;", "SELECT * FROM t WHERE id=1", "SELECT id FROM t WHERE id>=1 LIMIT 10", "SELECT * FROM t WHERE id<>1", "SELECT * FROM t WHERE id!=1"] {
+            let a = analyze(sql); assert_eq!(a.risk, RiskLevel::Low, "{}", sql); assert!(!a.requires_confirmation);
+        }
+    }
     #[test] fn standalone_sleep() {
         for sql in ["SELECT SLEEP(30);", "select sleep(0.5)", "SELECT SLEEP(0)"] {
             let a = analyze(sql);
@@ -216,7 +232,7 @@ mod tests {
             assert!(a.requires_confirmation);
         }
     }
-    #[test] fn uncertain_reads() { for sql in ["SELECT f() FROM t", "SELECT * FROM t FOR UPDATE", "SELECT @x:=1", "SELECT * FROM t; SELECT 1", "SELECT * FROM t WHERE id=1", "SELECT * FROM t INTO OUTFILE 'x'", "SELECT * FROM t /*! LIMIT 1 */"] { assert!(analyze(sql).requires_confirmation, "{}",sql); } }
+    #[test] fn uncertain_reads() { for sql in ["SELECT f() FROM t", "SELECT * FROM t FOR UPDATE", "SELECT @x:=1", "SELECT * FROM t; SELECT 1", "SELECT * FROM t WHERE id=f()", "SELECT * FROM t WHERE id=1 FOR UPDATE", "SELECT * FROM t WHERE id=1 OR f()", "SELECT * FROM t INTO OUTFILE 'x'", "SELECT * FROM t /*! LIMIT 1 */"] { assert!(analyze(sql).requires_confirmation, "{}",sql); } }
     #[test] fn empty_rejected() { assert!(guardian_analyze(AnalysisInput { sql: " ".into() }).is_err()); }
 }
 

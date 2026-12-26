@@ -32,7 +32,7 @@ export default function QueryResultPanel({ state, maximized, onToggleMaximize, o
         {state.status === 'running' && <QueryProgressStatus startedAt={state.startedAt} progress={preview} cancelling={state.cancelling} notice={state.cancelNotice}/>}
         <div className="df-result-body" id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tabs.indexOf(active)}`}>
             <div className="df-result-grid-pane" hidden={active !== 'Result'}>
-                {result?.columns.length ? <StableQueryResultGrid result={result} onServerPage={onPage} busy={pageDisabled || state.status === 'running'}/> : <div className="df-grid-empty">{state.status === 'running' ? 'Waiting for results…' : 'No tabular result available.'}</div>}
+                {result?.columns.length ? <StableQueryResultGrid result={result} directInput={state.status==='success' && state.input && eligibleDirect(state.input.sql) ? state.input : undefined} onServerPage={onPage} busy={pageDisabled || state.status === 'running'}/> : <div className="df-grid-empty">{state.status === 'running' ? 'Waiting for results…' : 'No tabular result available.'}</div>}
             </div>
             {active === 'Messages' && <div className="df-result-details">
                 <div role={state.status === 'error' ? 'alert' : 'status'} className={state.status === 'error' ? 'df-message-error' : ''}>{message}</div>
@@ -54,4 +54,9 @@ export default function QueryResultPanel({ state, maximized, onToggleMaximize, o
         </div>
         {(active !== 'Result' || !result?.columns.length) && <div className="df-result-summary df-result-footer" role="status"><span>{state.status === 'running' ? 'Executing…' : state.status === 'error' ? 'Query failed' : 'Query completed'}</span><span>{result ? `${result.rows.length} returned · ${result.elapsedMs} ms${result.truncated ? ' · Truncated' : ''}` : ''}</span></div>}
     </>;
+}
+
+// UI hint only: Rust independently validates the SQL before replay.
+function eligibleDirect(sql:string):boolean {
+    return /^SELECT\b/i.test(sql.trim()) && /\bFROM\b/i.test(sql);
 }
