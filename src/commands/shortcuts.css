@@ -1,0 +1,7 @@
+.hex-shortcuts { display:grid; gap:12px; min-width:0; }
+.hex-shortcuts > input { width:100%; box-sizing:border-box; }
+.hex-shortcuts-list { max-height:min(50vh,360px); overflow:auto; }
+.hex-shortcut-row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:8px 2px; border-bottom:1px solid var(--app-border, currentColor); font-size:12px; }
+.hex-shortcut-keys { display:flex; gap:4px; flex-shrink:0; }
+.hex-shortcut-keys kbd { border:1px solid var(--app-border, currentColor); border-radius:4px; padding:2px 5px; font-size:11px; }
+.hex-shortcuts p { font-size:11px; color:var(--app-muted, inherit); margin:0; }

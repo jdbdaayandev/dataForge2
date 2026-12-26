@@ -18,6 +18,7 @@ export const commandDefinitions = [
   { id: 'query.saved', label: 'Saved SQL' },
   { id: 'view.sidebar', label: 'Show sidebar', shortcut: 'Ctrl+B' },
   { id: 'view.appearance', label: 'Settings', shortcut: 'Ctrl+,' },
+  { id: 'help.shortcuts', label: 'Keyboard Shortcuts', shortcut: 'F1' },
   { id: 'help.about', label: 'About Hexora' },
   { id: 'window.minimize', label: 'Minimize' },
   { id: 'window.maximize', label: 'Maximize / Restore' },
