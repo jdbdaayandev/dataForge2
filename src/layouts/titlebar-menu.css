@@ -23,3 +23,28 @@
   color: var(--app-foreground);
   border-bottom-color: var(--app-border);
 }
+
+/* Keep window chrome legible in every theme. */
+:root .app-shell .hex-integrated-titlebar .window-buttons button {
+  color: var(--app-foreground);
+  background: transparent;
+}
+:root .app-shell .hex-integrated-titlebar .window-buttons button:hover:not(:disabled) {
+  color: var(--app-foreground);
+  background: var(--hex-hover, var(--app-secondary));
+}
+:root .app-shell .hex-integrated-titlebar .window-buttons .window-close:hover:not(:disabled) {
+  background: #b91c1c;
+  color: #fff;
+}
+:root .app-shell .hex-integrated-titlebar .window-buttons button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+:root .app-shell .hex-integrated-titlebar .hex-palette-launcher {
+  border-color: var(--hex-line, var(--app-border));
+  border-color: color-mix(in srgb, var(--app-border) 65%, var(--app-muted));
+}
+:root .app-shell .titlebar.hex-integrated-titlebar {
+  border-bottom: 1px solid var(--hex-line, var(--app-border));
+}
