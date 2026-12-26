@@ -22,3 +22,5 @@
 
 .df-search-select:hover:not(:disabled),.df-search-select[aria-expanded=true]{border-color:var(--app-primary);}
 .df-search-select[aria-expanded=true] > svg{transform:rotate(180deg);}
+
+.df-search-group{padding:7px 7px 3px;color:var(--app-muted);font-size:10px;font-weight:600;}

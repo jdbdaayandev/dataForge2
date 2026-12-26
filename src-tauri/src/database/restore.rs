@@ -132,11 +132,38 @@ impl ScriptReader {
   if quote!=0||!out.iter().all(|b|b.is_ascii_whitespace()){return Err("Incomplete SQL statement or missing delimiter".into())}Ok(None)
  }
 }
+fn detect_script_encoding(sample: &[u8]) -> &'static encoding_rs::Encoding {
+ if let Some((enc,_))=encoding_rs::Encoding::for_bom(sample){return enc;}
+ let mut detector=chardetng::EncodingDetector::new();detector.feed(sample,false);detector.guess(None,true)
+}
+#[tauri::command]
+pub async fn sql_file_detect_encoding(path:String)->Result<String,String>{
+ let source=restore_inspect(path.clone()).await?;
+ if source.compressed{return Err("Select a plain SQL file".into())}
+ tauri::async_runtime::spawn_blocking(move||{let mut sample=Vec::new();fs::File::open(path).map_err(err)?.take(65536).read_to_end(&mut sample).map_err(err)?;Ok(detect_script_encoding(&sample).name().to_string())}).await.map_err(err)?
+}
+// Bounded streaming conversion for strict ISO-8859-1 and ASCII.
+struct SingleByteReader<R>{inner:R,pending:Option<u8>,ascii:bool}
+impl<R:Read> Read for SingleByteReader<R>{
+ fn read(&mut self,out:&mut [u8])->std::io::Result<usize>{
+  if out.is_empty(){return Ok(0)}
+  let mut n=0;
+  if let Some(b)=self.pending.take(){out[0]=b;n=1;}
+  while n<out.len(){let mut b=[0];if self.inner.read(&mut b)?==0{break;}
+   if b[0]<128{out[n]=b[0];n+=1;}else if self.ascii{return Err(std::io::Error::new(std::io::ErrorKind::InvalidData,"Non-ASCII byte in ASCII file"));}else{out[n]=0xc0|(b[0]>>6);n+=1;let tail=0x80|(b[0]&63);if n<out.len(){out[n]=tail;n+=1;}else{self.pending=Some(tail);}}
+  }Ok(n)
+ }
+}
 fn script_reader(path:&str,encoding:&str)->Result<ScriptReader,String>{
  use encoding_rs::Encoding;
  let mut file=fs::File::open(path).map_err(err)?;
  let mut sample=Vec::new();(&mut file).take(65536).read_to_end(&mut sample).map_err(err)?;
- let selected=if encoding=="auto" {if let Some((enc,_))=Encoding::for_bom(&sample){enc}else{let mut detector=chardetng::EncodingDetector::new();detector.feed(&sample,false);detector.guess(None,true)}}else{Encoding::for_label(encoding.as_bytes()).ok_or_else(||"Unsupported encoding".to_string())?};
+ if matches!(encoding,"latin1-strict"|"ascii-strict"){
+  if Encoding::for_bom(&sample).is_some(){return Err("Selected encoding conflicts with file BOM".into())}
+  let reader=SingleByteReader{inner:BufReader::new(fs::File::open(path).map_err(err)?),pending:None,ascii:encoding=="ascii-strict"};
+  return Ok(ScriptReader{r:Box::new(BufReader::new(reader)),delimiter:vec![b';']});
+ }
+ let selected=if encoding=="auto"{detect_script_encoding(&sample)}else{Encoding::for_label(encoding.as_bytes()).ok_or_else(||"Unsupported encoding".to_string())?};
  if let Some((bom,_))=Encoding::for_bom(&sample){if bom!=selected{return Err("Selected encoding conflicts with file BOM".into())}}
  let file=fs::File::open(path).map_err(err)?;
  let decoder=encoding_rs_io::DecodeReaderBytesBuilder::new().encoding(Some(selected)).strip_bom(true).build(file);
@@ -174,6 +201,8 @@ pub async fn sql_file_execute(app:AppHandle,input:SqlFileInput)->Result<u64,Stri
 
 #[cfg(test)]
 mod script_tests {
+ #[test] fn strict_latin1(){use super::*;let mut r=SingleByteReader{inner:std::io::Cursor::new(vec![0x80,0xe9]),pending:None,ascii:false};let mut result=String::new();r.read_to_string(&mut result).unwrap();assert_eq!(result,"\u{80}é");}
+ #[test] fn strict_ascii(){use super::*;let mut r=SingleByteReader{inner:std::io::Cursor::new(vec![0xe9]),pending:None,ascii:true};let mut result=Vec::new();assert!(r.read_to_end(&mut result).is_err());}
  use super::*;
  fn parser(s:&str)->ScriptReader{ScriptReader{r:Box::new(std::io::Cursor::new(s.as_bytes().to_vec())),delimiter:vec![b';']}}
  #[test] fn routine_delimiter(){let mut p=parser("DELIMITER $$\nCREATE PROCEDURE p() BEGIN SELECT 'a;$$'; END$$\nDELIMITER ;\nINSERT INTO t VALUES (1);");assert!(p.next().unwrap().unwrap().ends_with("END"));assert!(p.next().unwrap().unwrap().starts_with("INSERT"));assert!(p.next().unwrap().is_none());}
