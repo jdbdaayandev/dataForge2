@@ -22,6 +22,7 @@ export default function DdlEditor({tabId,value}:{tabId:string;value:string}) {
     }, []);
     return <div className="df-sql-editor">
         <Editor
+            keepCurrentModel={false}
             path={`inmemory://dataforge/ddl/${encodeURIComponent(tabId)}.sql`}
             language="sql"
             theme={SQL_THEME}

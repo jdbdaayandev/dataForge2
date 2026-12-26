@@ -1,0 +1,4 @@
+# Phase 15.5.4.2 — Result memory
+Replaces only useQueryRuns.ts from phase 15.5.4.1. A new single query discards previous rows, script results and diagnostics, retaining only metadata for matching server pagination. Completed results remain available until replaced or cleared. No changes to streaming limits or Guardian.
+
+Verify typecheck and regression checks. In a release build run a large non-pageable SELECT (e.g. SELECT * FROM benchmark_records ORDER BY id LIMIT 100000, if id exists), set Max rows to 100000 and confirm returned count. Repeat five times in the same tab, then close it. Compare sampled private memory after each execution and after closing. Also verify server pagination, multi-statement result switching, errors, cancellation and exports. Do not infer a leak from one run; allocator and WebView caches can retain memory. Use the same database and query for comparisons.

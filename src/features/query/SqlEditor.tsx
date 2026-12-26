@@ -23,6 +23,7 @@ export default function SqlEditor({ tabId, value, onChange, preferences, onMount
 
     return <div className="df-sql-editor">
         <Editor
+            keepCurrentModel={false}
             path={`inmemory://dataforge/query/${encodeURIComponent(tabId)}.sql`}
             onMount={(ed, monaco) => {
                 const clearing = ed.onDidChangeModelContent(() => {

@@ -10,13 +10,23 @@ export type Run = { startedAt?: number; cancelling?: boolean; cancelNotice?: str
 export function useQueryRuns(tabs: WorkspaceTab[]) {
     const [states, setStates] = useState<Record<string, Run>>({});
     const pending = useRef(new Map<string, string>());
+    const buffers = useRef(new Map<string, AbortController>());
     const stopped = useRef(new Set<string>());
     const live = useRef(new Set<string>());
     live.current = new Set(tabs.filter(t => t.kind === 'query').map(t => t.id));
     useEffect(() => {
         for (const [id, requestId] of pending.current) {
             if (!live.current.has(id)) {
-                void cancelQuery(requestId).catch(() => {});
+                const controller = buffers.current.get(id);
+                if (controller?.signal.aborted) continue;
+                controller?.abort();
+                stopped.current.add(id);
+                void (async () => {
+                    for (let attempt = 0; attempt < 5 && pending.current.get(id) === requestId; attempt++) {
+                        try { if (await cancelQuery(requestId)) return; } catch { /* best effort */ }
+                        if (attempt < 4) await new Promise<void>(resolve => setTimeout(resolve, 100));
+                    }
+                })();
             }
         }
         for (const id of stopped.current) {
@@ -31,8 +41,22 @@ export function useQueryRuns(tabs: WorkspaceTab[]) {
         if (pending.current.has(id) || !live.current.has(id)) return;
         const requestId = crypto.randomUUID();
         pending.current.set(id, requestId);
+        const controller = new AbortController();
+        buffers.current.set(id, controller);
         input = { ...input, requestId };
-        setStates(old => ({ ...old, [id]: { ...old[id], status: 'running', startedAt: performance.now(), cancelling: false, cancelNotice: undefined, progress: undefined, database: input.database, input } }));
+        const startedAt = performance.now();
+        setStates(old => {
+            const previous = old[id];
+            // Keep only pagination metadata, never the previous dataset or script.
+            const reuseColumns = input.page != null && input.page !== 1 &&
+                previous?.result?.page && previous.input?.sql === input.sql &&
+                previous.input?.connectionId === input.connectionId &&
+                previous.input?.database === input.database;
+            const result = reuseColumns && previous?.result
+                ? { ...previous.result, rows: [] }
+                : undefined;
+            return { ...old, [id]: { status: 'running', startedAt, database: input.database, input, result } };
+        });
         try {
             const assessment = await analyzeQuery(input.sql);
             const blocked = policyBlock(readEnvironment(input.connectionId), assessment);
@@ -43,11 +67,11 @@ export function useQueryRuns(tabs: WorkspaceTab[]) {
                 if (live.current.has(id) && pending.current.get(id) === requestId && !stopped.current.has(id)) {
                     setStates(old => ({ ...old, [id]: { ...old[id], progress } }));
                 }
-            });
+            }, controller.signal);
             if (live.current.has(id) && pending.current.get(id) === requestId) setStates(old => ({ ...old, [id]: { status: 'success', result: result.columns.length===0 && result.page && input.page !== 1 && old[id]?.result && old[id].input?.sql===input.sql && old[id].input?.connectionId===input.connectionId && old[id].input?.database===input.database ? {...result,columns:old[id].result!.columns}:result, database: input.database, input } }));
         } catch (error) {
             if (live.current.has(id) && pending.current.get(id) === requestId) setStates(old => ({ ...old, [id]: { status: 'error', error: parseQueryError(error).message, diagnostic: parseQueryError(error), source, database: input.database } }));
-        } finally { if (pending.current.get(id) === requestId) { pending.current.delete(id); stopped.current.delete(id); } }
+        } finally { if (pending.current.get(id) === requestId) { pending.current.delete(id); buffers.current.delete(id); stopped.current.delete(id); } }
     }
     async function runScript(id: string, input: QueryInput, source: NonNullable<Run['source']>) {
         if (pending.current.has(id) || !live.current.has(id)) return;

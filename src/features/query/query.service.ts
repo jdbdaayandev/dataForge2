@@ -29,7 +29,7 @@ export interface QueryResult {
 }
 type QueryBatch = { columns: QueryResult['columns']; rows: QueryCell[][]; offset: number };
 export type QueryProgress = { received: number; elapsedMs: number; preview: QueryResult };
-async function streamQuery(input: QueryInput, onProgress: (progress: QueryProgress) => void): Promise<QueryResult> {
+async function streamQuery(input: QueryInput, onProgress: (progress: QueryProgress) => void, signal?: AbortSignal): Promise<QueryResult> {
     const started = performance.now();
     let firstBatchMs: number | undefined;
     const rows: QueryCell[][] = [];
@@ -55,7 +55,17 @@ async function streamQuery(input: QueryInput, onProgress: (progress: QueryProgre
         }
         wake?.();
     };
+    const abandon = () => {
+        failure = new Error('Query tab closed. Partial results discarded.');
+        active = false;
+        rows.length = 0;
+        preview = undefined;
+        channel.onmessage = () => {};
+        wake?.();
+    };
+    signal?.addEventListener('abort', abandon, { once: true });
     try {
+        if (signal?.aborted) { abandon(); throw failure; }
         const result = await invoke<QueryResult & { streamedRows: number }>('database_mysql_execute_stream', { input, onBatch: channel });
         // The command reply and channel callbacks may be delivered separately.
         if (!failure && rows.length < result.streamedRows) await new Promise<void>((resolve, reject) => {
@@ -66,12 +76,12 @@ async function streamQuery(input: QueryInput, onProgress: (progress: QueryProgre
         if (failure) throw failure;
         if (rows.length !== result.streamedRows || result.rows.length) throw new Error('Incomplete query stream. Partial results discarded.');
         return { ...result, rows, firstBatchMs };
-    } finally { active = false; channel.onmessage = () => {}; wake = undefined; }
+    } finally { signal?.removeEventListener('abort', abandon); active = false; channel.onmessage = () => {}; wake = undefined; preview = undefined; }
 }
-export function executeQuery(input: QueryInput, onProgress?: (progress: QueryProgress) => void): Promise<QueryResult> {
+export function executeQuery(input: QueryInput, onProgress?: (progress: QueryProgress) => void, signal?: AbortSignal): Promise<QueryResult> {
     // hexora-performance-v1
     const start = performance.now();
-    return (onProgress && input.page == null && (input.resultLimit ?? 1000) >= 50000 && /^\s*SELECT\b/i.test(input.sql) ? streamQuery(input, onProgress) : invoke<QueryResult>('database_mysql_execute', { input })).then(result => {
+    return (onProgress && input.page == null && (input.resultLimit ?? 1000) >= 50000 && /^\s*SELECT\b/i.test(input.sql) ? streamQuery(input, onProgress, signal) : invoke<QueryResult>('database_mysql_execute', { input })).then(result => {
         const clientElapsedMs = performance.now() - start;
         recordQueryTiming({ durationMs: clientElapsedMs, backendMs: result.elapsedMs, rows: result.rows.length, ok: true, firstBatchMs: result.firstBatchMs });
         publishMetadataChange(input.connectionId, input.sql);
