@@ -30,7 +30,7 @@ export default function MenuBar({sidebarVisible,connectionNames = {}}: Props) {
   }, []);
   const execute = (action: () => void) => { setActive(null); action(); };
   const {enabled, execute: run} = useCommands();
-  const item = (id: CommandId, checked = false) => { const command = commands.find(c => c.id === id)!; return <Button variant="ghost" disabled={!enabled(id)} onClick={() => execute(() => {void run(id);})}><span>{checked && <Check size={14}/>}</span>{command.label}<kbd>{command.shortcut}</kbd></Button>; };
+  const item = (id: CommandId, checked = false) => { const command = commands.find(c => c.id === id)!; return <Button variant="ghost" disabled={!enabled(id)} onClick={() => execute(() => {void run(id);})}><span>{checked && <Check size={14}/>}</span>{command.label}{command.shortcut && <kbd>{command.shortcut}</kbd>}</Button>; };
   return <><nav className="menu-bar relative z-10 flex h-7 shrink-0 items-center border-b border-solid border-border bg-card px-1" aria-label="Application menu" ref={ref}>
     {menus.map(menu => <div className="menu-anchor relative" key={menu}>
       <Button variant="ghost" className="h-6 px-3 hex-menu-trigger" aria-expanded={active === menu} aria-haspopup="true" onPointerEnter={(event) => { if (event.pointerType === "mouse" || event.pointerType === "pen") setActive(current => current === null ? null : menu); }} onClick={() => setActive(current => current === menu ? null : menu)}>{menu}</Button>
@@ -42,9 +42,9 @@ export default function MenuBar({sidebarVisible,connectionNames = {}}: Props) {
           {item('connection.new')}{item('query.new')}
           <Separator className="my-1"/>{item('window.exit')}
         </> : menu === "Window" ? <>
-          {item('query.new')}{item('tab.close')}{item('tab.closeOthers')}{item('tab.closeAll')}{item('tab.next')}<Separator className="my-1"/>{item('window.minimize')}
+          {item('query.new')}{item('tab.close')}{item('tab.closeOthers')}{item('tab.closeAll')}{item('tab.next')}{item('tab.previous')}{item('tab.home')}<Separator className="my-1"/>{item('window.minimize')}
           {item('window.maximize')}
-        </> : menu === "Help" ? <>{item('help.about')}<Button variant="ghost" onClick={() => execute(() => setLicenseOpen(true))}><span/>License Management</Button></>
+        </> : menu === "Help" ? <>{item('help.shortcuts')}{item('command.palette')}<Separator className="my-1"/>{item('help.about')}<Button variant="ghost" onClick={() => execute(() => setLicenseOpen(true))}><span/>License Management</Button></>
         : menu === "Database" ? <>{item("database.refresh")}{item("database.backup")}{item("database.restore")}<Separator className="my-1"/><Button variant="ghost" onClick={()=>execute(()=>setComparison("structure"))}><span/>Structure Comparison</Button><Button variant="ghost" onClick={()=>execute(()=>setComparison("data"))}><span/>Data Synchronization</Button></> : menu === "Tools" ? <>{item("data.import")}{item("data.export")}{item("query.history")}{item("query.saved")}</> : <Button variant="ghost" disabled><span/>Undo</Button>}
       </div>}
     </div>)}
