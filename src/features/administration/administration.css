@@ -1,0 +1,8 @@
+.hex-admin { color:var(--app-foreground); display:grid; gap:12px; }
+.hex-admin h2 {font-size:16px;margin:0;}
+.hex-admin p {font-size:12px;margin:4px 0;overflow-wrap:anywhere;}
+.hex-admin-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:0;}
+.hex-admin-grid>div {border:1px solid var(--app-border);border-radius:6px;padding:12px;min-width:0;}
+.hex-admin-grid dt {font-size:12px;opacity:.8;}
+.hex-admin-grid dd {font-size:15px;font-weight:600;margin:6px 0 0;overflow-wrap:anywhere;}
+.hex-admin [role=alert] {color:var(--app-danger);}
