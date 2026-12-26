@@ -249,7 +249,6 @@ export default function QueryExecutionWorkspace({ tab, connected, preferences, o
         const selection = ed?.getSelection();
         const sql = selected ? (selection ? ed?.getModel()?.getValueInRange(selection) ?? '' : '') : ed?.getValue() ?? tab.sql;
         if (!sql.trim()) return;
-        if (resultLimit >= 50000 && !window.confirm(`Allow up to ${resultLimit.toLocaleString()} rows per statement? Large results may use substantial memory. Simple pageable queries still use server pages.`)) return;
         const input: QueryInput = { connectionId: tab.connectionId, database: tab.database, sql, page: 1, limit: 1000, resultLimit, timeoutSeconds };
         const source = { draft: ed?.getValue() ?? tab.sql, startLine: selected ? selection?.startLineNumber ?? 1 : 1 };
         guardLock.current = true;
