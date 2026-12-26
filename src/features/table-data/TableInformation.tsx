@@ -1,5 +1,5 @@
 import { Table2, Database, HardDrive, Layers, ListTree, Calculator, Settings2, Activity, Info } from 'lucide-react';
-import { Button } from '../../components/ui';
+import { Button, Checkbox } from '../../components/ui';
 import { type QueryResult } from '../query/query.service';
 import type { ObjectTab } from '../workspace/useWorkspace';
 import { metadataValue } from './alter-table';
@@ -39,7 +39,7 @@ export default function TableInformation({tab, result, exact, countBusy, countEr
         <div className="df-table-info-cards">{cards.map(({label,value,Icon})=><div key={label}><span className="df-ti-card-label">{label}<Icon size={16} aria-hidden="true" /></span><strong>{value}</strong></div>)}</div>
         <div className="df-table-info-count">
             <div aria-live="polite"><small>{countBusy ? 'Counting records in the background…' : exact ? `Counted at ${new Date(exact.at).toLocaleString()}` : 'Exact count unavailable; showing engine estimate.'}</small></div>
-            <label className="df-ti-muted"><input type="checkbox" checked={autoCount} onChange={e=>onAutoCount(e.target.checked)} /> Auto count</label>
+            <Checkbox label="Auto count" checked={autoCount} onChange={e=>onAutoCount(e.target.checked)} />
             <Button size="compact" variant="outline" loading={countBusy} onClick={onCount}><Calculator size={14} aria-hidden="true" />{countBusy?'Counting…':exact ? 'Recount' : 'Get exact count'}</Button>
         </div>
         {countError && <p className="df-ti-error" role="alert">{countError}</p>}
