@@ -34,6 +34,9 @@ const tabs = [
 
 type Pane = typeof tabs[number];
 
+// Serialize automatic counts across mounted table workspaces.
+let countQueue: Promise<void> = Promise.resolve();
+
 interface TableWorkspaceTabsProps {
     tab: ObjectTab;
     connected: boolean;
@@ -55,11 +58,25 @@ export default function TableWorkspaceTabs({
 
     const [dataRevision, setDataRevision] = useState(0);
     const [infoRevision, setInfoRevision] = useState(0);
+    const [countSnapshot, setCountSnapshot] = useState<{scope: string; value: string; at: number} | null>(null);
+    const countEpoch = useRef(0);
+    const [countBusy, setCountBusy] = useState(false);
+    const [countError, setCountError] = useState('');
+    const [autoCount, setAutoCount] = useState(true);
+    const countRequest = useRef<number | null>(null);
+    const exact = connected && countSnapshot?.scope === scopeKey() ? countSnapshot : null;
+    function scopeKey() { return JSON.stringify([connected, tab.connectionId, tab.database, tab.name]); }
+    function invalidateCount() { countEpoch.current++; countRequest.current = null; setCountSnapshot(null); setCountBusy(false); setCountError(''); }
+    function publishCount(value: string, at: number, epoch: number) {
+        if (epoch !== countEpoch.current) return;
+        setCountSnapshot(old => old?.scope === scopeKey() && old.at > at ? old : {scope: scopeKey(), value, at});
+    }
     const [revision, setRevision] = useState(0);
 
     const scope = JSON.stringify([connected, tab.connectionId, tab.database, tab.name]);
     const requestKey = JSON.stringify([scope, pane]);
     const cache = useRef(new Map<string, QueryResult>());
+    const fetchedAt = useRef(new Map<string, number>());
     const requests = useRef(new Map<string, Promise<QueryResult | null>>());
     const [, renderCache] = useState(0);
     const result = connected ? cache.current.get(requestKey) ?? null : null;
@@ -73,6 +90,8 @@ export default function TableWorkspaceTabs({
     const dirtyKeys = useRef(new Set<string>());
 
     useEffect(() => {
+        invalidateCount();
+        fetchedAt.current.clear();
         cache.current.clear();
         requests.current.clear();
         failedKeys.current.clear();
@@ -81,8 +100,28 @@ export default function TableWorkspaceTabs({
         setFailures({});
         setPendingKey(null);
         renderCache(v => v + 1);
-        return () => { cache.current.clear(); requests.current.clear(); };
+        return () => { countEpoch.current++; countRequest.current = null; cache.current.clear(); requests.current.clear(); };
     }, [scope]);
+
+    function requestCount() {
+        if (!connected || countRequest.current !== null) return;
+        const epoch = countEpoch.current;
+        countRequest.current = epoch;
+        setCountBusy(true); setCountError('');
+        countQueue = countQueue.catch(() => {}).then(async () => {
+            if (countEpoch.current !== epoch) return;
+            try {
+                const r = await executeQuery({connectionId:tab.connectionId,database:tab.database,sql:`SELECT COUNT(*) AS exact_count FROM ${q(tab.database)}.${q(tab.name)}`,timeoutSeconds:60});
+                const v = r.rows[0] && metadataValue(r,r.rows[0],'exact_count');
+                if (!v || !/^\d+$/.test(v)) throw new Error('Exact count unavailable.');
+                publishCount(v, Date.now(), epoch);
+            } catch(e) { if (countEpoch.current === epoch) setCountError(String(e)); }
+            finally { if (countEpoch.current === epoch) { countRequest.current = null; setCountBusy(false); } }
+        });
+    }
+    useEffect(() => {
+        if (connected && dataReady && autoCount && !exact && !countBusy && !countError) requestCount();
+    }, [scope, dataReady, autoCount, exact, countBusy, countError, infoRevision]);
 
     useEffect(() => {
         if (!connected || requests.current.size) return;
@@ -196,7 +235,7 @@ export default function TableWorkspaceTabs({
         requests.current.set(key, started);
         void started.then(response => {
             if (requests.current.get(key) !== started) return;
-            if (response && !dirtyKeys.current.has(key)) cache.current.set(key, response);
+            if (response && !dirtyKeys.current.has(key)) { cache.current.set(key, response); fetchedAt.current.set(key, Date.now()); }
             setFailures(old => ({ ...old, [key]: '' }));
         }, error => {
             if (requests.current.get(key) !== started) return;
@@ -242,7 +281,7 @@ export default function TableWorkspaceTabs({
     }
 
     const refresh = () => {
-        if (pane === 'Info') setInfoRevision(v => v + 1);
+        if (pane === 'Info') { invalidateCount(); setInfoRevision(v => v + 1); }
         dirtyKeys.current.add(requestKey);
         failedKeys.current.delete(requestKey);
         setFailures(old => ({ ...old, [requestKey]: '' }));
@@ -271,6 +310,7 @@ export default function TableWorkspaceTabs({
 
     const handleDesignComplete = () => {
         setDesign(false);
+        invalidateCount();
         setInfoRevision(v => v + 1);
         cache.current.clear();
         failedKeys.current.clear();
@@ -379,7 +419,10 @@ export default function TableWorkspaceTabs({
                     tab={tab}
                     connected={connected}
                     onInitialDataReady={() => setDataReady(true)}
+                    onRequestCount={() => { invalidateCount(); setInfoRevision(v => v + 1); }}
+                    exactCount={exact?.value ?? null}
                     onDataChanged={() => {
+                        invalidateCount();
                         const key = JSON.stringify([scope, 'Info']);
                         setInfoRevision(v => v + 1);
                         dirtyKeys.current.add(key);
@@ -485,7 +528,7 @@ export default function TableWorkspaceTabs({
                                 )}
 
                                 {pane === 'Info' ? (
-                                    <TableInformation key={JSON.stringify([tab.connectionId, tab.database, tab.name, infoRevision])} tab={tab} result={result} />
+                                    <TableInformation key={JSON.stringify([tab.connectionId, tab.database, tab.name, infoRevision])} tab={tab} result={result} exact={exact} countBusy={countBusy} countError={countError} onCount={requestCount} autoCount={autoCount} onAutoCount={setAutoCount} refreshedAt={fetchedAt.current.get(requestKey)} refreshing={busy} />
                                 ) : pane === 'DDL' ? (
                                     ddl ? (
                                         <DdlEditor

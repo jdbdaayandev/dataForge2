@@ -18,7 +18,7 @@ import '../query/query-execution.css';
 import './table-data.css';
 import { getTableDraft, putTableDraft, discardTableDraft, sameCell, savingTables, uncertainTables } from './table-drafts';
 
-export default function TableDataWorkspace({ tab, connected, onDataChanged, onInitialDataReady }: { tab: ObjectTab; connected: boolean; onDataChanged?: () => void; onInitialDataReady?: () => void }) {
+export default function TableDataWorkspace({ tab, connected, onDataChanged, onInitialDataReady, onRequestCount, exactCount }: { tab: ObjectTab; connected: boolean; onDataChanged?: () => void; onInitialDataReady?: () => void; onRequestCount: () => void; exactCount: string | null }) {
     const [directExport,setDirectExport]=useState<ExportFormat|null>(null);
     const [result, setResult] = useState<QueryResult | null>(()=>getTableDraft(tab.id)?.result ?? null);
     const [metadata, setMetadata] = useState<TableMetadata | null>(()=>getTableDraft(tab.id)?.metadata ?? null);
@@ -41,6 +41,7 @@ export default function TableDataWorkspace({ tab, connected, onDataChanged, onIn
     useEffect(() => { if(connected && !getTableDraft(tab.id)) void load(1, 1000, true); }, [tab.id, connected]);
     async function load(page = 1, limit = 1000, count = true, refreshMetadata = false, nextView = view) {
         if (savingTables.has(tab.id) || inserting || pending.current || !connected || getTableDraft(tab.id)) return;
+        
         const id = crypto.randomUUID();
         pending.current = id;
         setBusy(true); setError('');
@@ -49,9 +50,10 @@ export default function TableDataWorkspace({ tab, connected, onDataChanged, onIn
             const schema = !metadata || refreshMetadata ? await loadTableMetadata(tab, id, active) : metadata;
             if (!active()) return;
             setMetadata(schema);
-            const knownTotal = !count && !refreshMetadata && nextView === view ? result?.total ?? null : null;
-            const data = await loadTablePage(tab, id, page, limit, count || knownTotal === null, active, schema, nextView, knownTotal);
-            if (pending.current === id) { setResult(data); setView(nextView); }
+            const knownTotal = !count && !refreshMetadata && nextView === view ? (view.filters.length === 0 ? (exactCount !== null && Number.isSafeInteger(Number(exactCount)) ? Number(exactCount) : null) : result?.total ?? null) : null;
+            const shouldCount = nextView.filters.length > 0 && (count || knownTotal === null);
+            const data = await loadTablePage(tab, id, page, limit, shouldCount, active, schema, nextView, knownTotal);
+            if (pending.current === id) { setResult(data); setView(nextView);  }
         } catch (e) {
             if (pending.current === id) setError(parseQueryError(e).message);
         } finally {
@@ -144,12 +146,13 @@ export default function TableDataWorkspace({ tab, connected, onDataChanged, onIn
         await load(result?.page??1,result?.limit??1000,true,true);
     }
     const emptyResult = useMemo<QueryResult>(() => ({ columns: metadata?.columns.map(c => ({name:c.name,dataType:c.dataType})) ?? [], rows: [], affectedRows: "0", lastInsertId: "0", elapsedMs: 0, truncated: false, page: 1, limit: 1000, total: null, hasNext: true }), [metadata]);
-    const gridResult = result ?? emptyResult;
+    const sharedTotal = exactCount !== null && Number.isSafeInteger(Number(exactCount)) ? Number(exactCount) : null;
+    const gridResult = result && view.filters.length === 0 ? {...result, total: sharedTotal, hasNext: sharedTotal === null ? result.hasNext : (result.page ?? 1) * (result.limit ?? 1000) < sharedTotal} : result ?? emptyResult;
     return <section className="df-table-data" aria-label={`Table data: ${tab.name}`}>
         {directExport&&<ExportWizard connectionId={tab.connectionId} schema={tab.database} table={tab.name} initialFormat={directExport} onClose={()=>setDirectExport(null)}/>}
         <div className="df-table-data-toolbar">
             <Table2 size={14}/><strong>{tab.name}</strong>
-            <Button size="compact" variant="outline" type="button" disabled={busy || saving || inserting || !!draft || !connected} onClick={() => void load(result?.page ?? 1, result?.limit ?? 1000, true, true)}><RefreshCw size={13}/>Refresh</Button>
+            <Button size="compact" variant="outline" type="button" disabled={busy || saving || inserting || !!draft || !connected} onClick={() => { onRequestCount(); void load(result?.page ?? 1, result?.limit ?? 1000, true, true); }}><RefreshCw size={13}/>Refresh</Button>
             <Button size="compact" variant="outline" type="button" disabled={!busy} onClick={() => void stop()}><Square size={12}/>Stop</Button>
             <Button size="compact" variant="outline" type="button" disabled={!metadata} aria-expanded={showFilter} onClick={()=>setShowFilter(v=>!v)}>Filter / Sort ({view.filters.length})</Button>
             <Button size="compact" variant="outline" type="button" aria-expanded={showMetadata} disabled={!metadata} onClick={() => setShowMetadata(v => !v)}><Columns3 size={13}/>Columns</Button>
@@ -164,6 +167,6 @@ export default function TableDataWorkspace({ tab, connected, onDataChanged, onIn
         {saving && <div role="status" className="df-table-data-message">Saving transaction…</div>}
         {error && <div role="alert" className="df-table-data-message">{error}</div>}
         {showMetadata && metadata && <div className="df-table-metadata"><table><thead><tr><th>Column</th><th>Type</th><th>Nullable</th><th>Default (reported)</th><th>Extra</th></tr></thead><tbody>{metadata.columns.map(c => <tr key={c.name}><td>{metadata.primaryKey.includes(c.name) && <KeyRound size={11} aria-label="Primary key"/>} {c.name}</td><td>{c.dataType}</td><td>{c.nullable ? 'Yes' : 'No'}</td><td>{c.defaultValue === null ? 'NULL / unspecified' : c.defaultValue}</td><td>{c.extra || '—'}</td></tr>)}</tbody></table></div>}
-        <div className="df-result-grid-pane"><QueryResultGrid result={gridResult} loadingData={busy} awaitingData={!result} onDirectExport={connected&&tab.objectKind==='Tables'&&!draft ? setDirectExport : undefined} busy={busy || saving || inserting || !result} paginationLocked={!!draft || inserting || saving} onDeleteRows={connected && result && metadata?.primaryKey.length ? stageDelete : undefined} onUndoDelete={undoDelete} isDeleted={row=>!!draft?.deleted?.has(gridResult.rows.indexOf(row))} onEdit={connected && result && metadata?.primaryKey.length ? edit : undefined} isModified={(row,col)=>!!draft?.changed.has(`${gridResult.rows.indexOf(row)}:${col}`)} onServerPage={(page, limit, count) => void load(page, limit, count && page === gridResult.page && limit === gridResult.limit)}/></div>
+        <div className="df-result-grid-pane"><QueryResultGrid result={gridResult} loadingData={busy} awaitingData={!result} onDirectExport={connected&&tab.objectKind==='Tables'&&!draft ? setDirectExport : undefined} busy={busy || saving || inserting || !result} paginationLocked={!!draft || inserting || saving} onDeleteRows={connected && result && metadata?.primaryKey.length ? stageDelete : undefined} onUndoDelete={undoDelete} isDeleted={row=>!!draft?.deleted?.has(gridResult.rows.indexOf(row))} onEdit={connected && result && metadata?.primaryKey.length ? edit : undefined} isModified={(row,col)=>!!draft?.changed.has(`${gridResult.rows.indexOf(row)}:${col}`)} onServerPage={(page, limit, count) => { if (count && view.filters.length === 0 && page === gridResult.page && limit === gridResult.limit) onRequestCount(); void load(page, limit, count && page === gridResult.page && limit === gridResult.limit); }}/></div>
     </section>;
 }

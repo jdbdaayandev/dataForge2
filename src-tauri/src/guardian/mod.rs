@@ -32,6 +32,7 @@ fn tokens(sql: &str) -> Result<Vec<Vec<String>>, &'static str> {
                 while i < b.len() && b[i] != b'\n' && b[i] != b'\r' { i += 1; }
             }
             b'/' if b.get(i+1) == Some(&b'*') => {
+                if b.get(i+2) == Some(&b'+') { return Err("Optimizer hints require review."); }
                 if b.get(i+2) == Some(&b'!') || (matches!(b.get(i+2), Some(b'M') | Some(b'm')) && b.get(i+3) == Some(&b'!')) {
                     return Err("Executable version comments require server-aware analysis.");
                 }
@@ -63,7 +64,7 @@ fn tokens(sql: &str) -> Result<Vec<Vec<String>>, &'static str> {
                 if out.len() > 256 { return Err("Too many statements for advisory analysis."); }
                 i += 1;
             }
-            b'(' | b')' | b'=' | b'*' | b',' | b'.' | b'<' | b'>' | b'!' => { first.push((b[i] as char).to_string()); i += 1; }
+            b'(' | b')' | b'=' | b'*' | b',' | b'.' | b'<' | b'>' | b'!' | b'+' | b'-' | b'/' | b'%' => { first.push((b[i] as char).to_string()); i += 1; }
             c if c.is_ascii_alphanumeric() || c == b'_' || c == b'$' => {
                 let start = i;
                 while i < b.len() && (b[i].is_ascii_alphanumeric() || b[i] == b'_' || b[i] == b'$') { i += 1; }
@@ -121,50 +122,85 @@ fn modification_risk(t: &[String]) -> Option<(RiskLevel, &'static str)> {
     Some((RiskLevel::High, "Outer WHERE detected; predicate selectivity and affected rows are not verified."))
 }
 
-// Deliberately narrow grammar: SELECT literal or simple column projection
-// from one unqualified table, optionally LIMIT n, or a standalone numeric SLEEP call.
-// Views may still have side effects; this is advisory, not a read-only guarantee.
-fn simple_select(t: &[String]) -> bool {
-    fn name(s: &str) -> bool {
-        if s == "<IDENTIFIER>" { return true; }
-        !s.is_empty() && s.as_bytes()[0].is_ascii_alphabetic() &&
+// Conservative expression grammar. Only unqualified native functions are allowed.
+fn safe_function(s: &str) -> bool {
+    matches!(s, "COUNT" | "SUM" | "AVG" | "MIN" | "MAX" |
+        "ROUND" | "ABS" | "CEIL" | "CEILING" | "FLOOR" | "MOD" |
+        "NULLIF" | "IFNULL" | "COALESCE" | "IF" | "CONCAT" | "LENGTH" |
+        "CHAR_LENGTH" | "TRIM" | "LOWER" | "UPPER" | "NOW" | "CURDATE" |
+        "DATE" | "YEAR" | "MONTH" | "DAY" | "DATABASE" | "VERSION" | "CURRENT_USER")
+}
+fn number(s: &str) -> bool { !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit()) }
+fn name(s: &str) -> bool {
+    s == "<IDENTIFIER>" || (!s.is_empty() && s.as_bytes()[0].is_ascii_alphabetic() &&
         s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_') &&
-        !matches!(s, "INTO" | "FROM" | "FOR" | "LOCK" | "PROCEDURE" | "OUTFILE" | "DUMPFILE" | "SELECT" | "LIMIT" | "WHERE" | "UNION" | "AS")
+        !matches!(s, "INTO" | "FROM" | "FOR" | "LOCK" | "PROCEDURE" | "OUTFILE" | "DUMPFILE" | "SELECT" | "LIMIT" | "WHERE" | "UNION" | "AS" | "AND" | "OR" | "ORDER" | "GROUP" | "HAVING" | "JOIN" | "UPDATE" | "IN" | "IS" | "NOT"))
+}
+struct ReadParser<'a> { t: &'a [String], i: usize }
+impl<'a> ReadParser<'a> {
+    fn peek(&self) -> &str { self.t.get(self.i).map(String::as_str).unwrap_or("") }
+    fn eat(&mut self, s: &str) -> bool { if self.peek() == s { self.i += 1; true } else { false } }
+    fn ident(&mut self) -> bool { if name(self.peek()) { self.i += 1; true } else { false } }
+    fn qualified(&mut self) -> bool { self.ident() && (!self.eat(".") || self.ident()) }
+    fn atom(&mut self, depth: usize) -> bool {
+        if depth > 32 { return false; }
+        if self.eat("(") { return self.expr(depth+1) && self.eat(")"); }
+        if number(self.peek()) {
+            self.i += 1;
+            if self.eat(".") { if !number(self.peek()) { return false; } self.i += 1; }
+            return true;
+        }
+        if self.eat("<QUOTED>") { return true; }
+        if safe_function(self.peek()) && self.t.get(self.i+1).map(String::as_str) == Some("(") {
+            let count = self.peek() == "COUNT";
+            self.i += 2;
+            if self.eat(")") { return true; }
+            if count && self.eat("*") { return self.eat(")"); }
+            if !self.expr(depth+1) { return false; }
+            while self.eat(",") { if !self.expr(depth+1) { return false; } }
+            return self.eat(")");
+        }
+        self.qualified()
     }
-    fn number(s: &str) -> bool { !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit()) }
+    fn expr(&mut self, depth: usize) -> bool {
+        if !self.atom(depth) { return false; }
+        while matches!(self.peek(), "+" | "-" | "*" | "/" | "%") {
+            self.i += 1;
+            if !self.atom(depth) { return false; }
+        }
+        true
+    }
+    fn predicate(&mut self) -> bool {
+        if !self.expr(0) { return false; }
+        if self.eat("=") {} else if self.eat("<") { if !self.eat("=") { self.eat(">"); } }
+        else if self.eat(">") { self.eat("="); }
+        else if self.eat("!") { if !self.eat("=") { return false; } }
+        else { return false; }
+        self.expr(0)
+    }
+}
+fn simple_select(t: &[String]) -> bool {
     if t.first().map(String::as_str) != Some("SELECT") { return false; }
-    if t.len() == 2 && number(&t[1]) { return true; }
-    // SLEEP is a native MySQL/MariaDB delay function. Accept only the
-    // standalone numeric-literal form, never arbitrary expressions or clauses.
+    // Preserve the existing explicit benchmark-only standalone SLEEP exception.
     if t.len() == 5 && t[1] == "SLEEP" && t[2] == "(" && number(&t[3]) && t[4] == ")" { return true; }
     if t.len() == 7 && t[1] == "SLEEP" && t[2] == "(" && number(&t[3]) && t[4] == "." && number(&t[5]) && t[6] == ")" { return true; }
-
-    let Some(from) = t.iter().position(|v| v == "FROM") else { return false; };
-    if from < 2 || from + 1 >= t.len() || !name(&t[from+1]) { return false; }
-    let projection = &t[1..from];
-    let aggregate = projection.len() == 4 &&
-        matches!(projection[0].as_str(), "COUNT" | "SUM" | "AVG" | "MIN" | "MAX") &&
-        projection[1] == "(" && projection[3] == ")" &&
-        (name(&projection[2]) || (projection[0] == "COUNT" && (projection[2] == "*" || number(&projection[2]))));
-    if !aggregate && !(projection.len() == 1 && projection[0] == "*") &&
-        !(projection.len() % 2 == 1 && projection.iter().enumerate().all(|(i,v)| if i%2==0 { name(v) } else { v == "," })) { return false; }
-    let mut tail = &t[from+2..];
-    if tail.first().map(String::as_str) == Some(".") {
-        if !tail.get(1).map_or(false, |v| name(v)) { return false; }
-        tail = &tail[2..];
+    let mut p = ReadParser { t, i: 1 };
+    // Preserve conservative handling of standalone quoted literals.
+    if p.peek() == "<QUOTED>" && t.len() == 2 { return false; }
+    loop {
+        if !p.eat("*") && !p.expr(0) { return false; }
+        if p.eat("AS") && !p.ident() { return false; }
+        if !p.eat(",") { break; }
     }
-    // Recognize a single column-to-integer comparison; never accept arbitrary expressions.
-    if tail.first().map(String::as_str) == Some("WHERE") {
-        if tail.len() < 4 || !name(&tail[1]) { return false; }
-        let op = tail[2].as_str();
-        let mut end = 3;
-        if matches!(op, "<" | ">" | "!") && tail.get(end).map(String::as_str) == Some("=") { end += 1; }
-        else if op == "<" && tail.get(end).map(String::as_str) == Some(">") { end += 1; }
-        else if !matches!(op, "=" | "<" | ">") { return false; }
-        if !tail.get(end).map_or(false, |v| number(v)) { return false; }
-        tail = &tail[end+1..];
+    if p.eat("FROM") {
+        if !p.qualified() { return false; }
+        if p.eat("WHERE") {
+            if !p.predicate() { return false; }
+            while p.eat("AND") { if !p.predicate() { return false; } }
+        }
+        if p.eat("LIMIT") { if !number(p.peek()) { return false; } p.i += 1; }
     }
-    tail.is_empty() || (tail.len()==2 && tail[0]=="LIMIT" && number(&tail[1]))
+    p.i == t.len()
 }
 
 fn analyze(sql: &str) -> Assessment {
@@ -282,5 +318,20 @@ mod aggregate_tests {
     }
     #[test] fn unsafe_aggregates() {
         for sql in ["SELECT COUNT(f()) FROM t", "SELECT COUNT(*) FROM t FOR UPDATE", "SELECT COUNT(*) FROM t INTO OUTFILE 'x'", "SELECT COUNT(*) FROM t; DROP TABLE t", "SELECT custom(id) FROM t"] { assert!(analyze(sql).requires_confirmation, "{}", sql); }
+    }
+}
+
+#[cfg(test)]
+mod safe_function_tests {
+    use super::*;
+    #[test] fn storage_statistics() {
+        let sql = "SELECT TABLE_SCHEMA AS database_name, TABLE_NAME AS table_name, ROUND(DATA_LENGTH / 1048576, 2) AS data_mib, ROUND(INDEX_LENGTH / 1048576, 2) AS index_mib, ROUND((DATA_LENGTH + INDEX_LENGTH) / 1048576, 2) AS total_mib, ROUND(DATA_LENGTH * 100.0 / NULLIF(DATA_LENGTH + INDEX_LENGTH, 0), 2) AS data_percentage FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'benchmark_records'";
+        assert!(!analyze(sql).requires_confirmation);
+    }
+    #[test] fn safe_nested() {
+        for sql in ["SELECT DATABASE()", "SELECT ROUND(AVG(amount), 2) FROM t", "SELECT COALESCE(NULLIF(id, 0), 1) FROM t"] { assert!(!analyze(sql).requires_confirmation, "{}", sql); }
+    }
+    #[test] fn unsafe_nested() {
+        for sql in ["SELECT ROUND(f(), 2)", "SELECT db.ROUND(1)", "SELECT `ROUND`(1)", "SELECT ROUND(GET_LOCK('x',1),2)", "SELECT ROUND(SLEEP(1),2)", "SELECT ROUND(1) INTO @x", "SELECT ROUND(1) FROM t FOR UPDATE", "SELECT ROUND(1) FROM t WHERE id=1 AND f()=1", "SELECT /*+ SET_VAR(sort_buffer_size=1000000) */ 1", "SELECT ROUND(1); DROP TABLE t", "SELECT ROUND(1) INTO OUTFILE 'x'"] { assert!(analyze(sql).requires_confirmation, "{}", sql); }
     }
 }

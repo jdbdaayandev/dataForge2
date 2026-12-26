@@ -1,16 +1,11 @@
-import { useState } from 'react';
 import { Table2, Database, HardDrive, Layers, ListTree, Calculator, Settings2, Activity, Info } from 'lucide-react';
 import { Button } from '../../components/ui';
-import { executeQuery, type QueryResult } from '../query/query.service';
+import { type QueryResult } from '../query/query.service';
 import type { ObjectTab } from '../workspace/useWorkspace';
-import { quoteTableIdentifier as q } from './table-data.service';
 import { metadataValue } from './alter-table';
 import './table-information.css';
 
-export default function TableInformation({tab, result}: {tab: ObjectTab; result: QueryResult}) {
-    const [exact, setExact] = useState<string | null>(null);
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState('');
+export default function TableInformation({tab, result, exact, countBusy, countError, onCount, autoCount, onAutoCount, refreshedAt, refreshing}: {tab: ObjectTab; result: QueryResult; exact: {value:string; at:number} | null; countBusy:boolean; countError:string; onCount:()=>void; autoCount:boolean; onAutoCount:(value:boolean)=>void; refreshedAt?:number; refreshing:boolean}) {
     if (!result.rows[0]) return <p>No table statistics available.</p>;
     // Statistics are optional; retain strict metadata validation for schema mutations.
     const get = (name: string): string | null => {
@@ -26,17 +21,8 @@ export default function TableInformation({tab, result}: {tab: ObjectTab; result:
     };
     const data = get('DATA_LENGTH'), index = get('INDEX_LENGTH');
     const total = data !== null && index !== null && /^\d+$/.test(data) && /^\d+$/.test(index) ? (BigInt(data)+BigInt(index)).toString() : null;
-    async function count() {
-        setBusy(true); setError(''); setExact(null);
-        try {
-            const r = await executeQuery({connectionId:tab.connectionId,database:tab.database,sql:`SELECT COUNT(*) AS exact_count FROM ${q(tab.database)}.${q(tab.name)}`,timeoutSeconds:300});
-            const v = r.rows[0] && metadataValue(r,r.rows[0],'exact_count');
-            if (!v || !/^\d+$/.test(v)) throw new Error('Exact count unavailable.');
-            setExact(v);
-        } catch(e) { setError(String(e)); } finally { setBusy(false); }
-    }
     const cards = [
-        {label:'Estimated records', value:integer(get('TABLE_ROWS')), Icon:Layers},
+        {label:exact ? 'Exact records (snapshot)' : countBusy ? 'Total records' : 'Estimated records', value:exact ? integer(exact.value) : countBusy ? 'Counting…' : integer(get('TABLE_ROWS')), Icon:Layers},
         {label:'Allocated storage', value:bytes(total), Icon:HardDrive},
         {label:'Data size', value:bytes(data), Icon:Database},
         {label:'Index size', value:bytes(index), Icon:ListTree},
@@ -52,15 +38,16 @@ export default function TableInformation({tab, result}: {tab: ObjectTab; result:
         </header>
         <div className="df-table-info-cards">{cards.map(({label,value,Icon})=><div key={label}><span className="df-ti-card-label">{label}<Icon size={16} aria-hidden="true" /></span><strong>{value}</strong></div>)}</div>
         <div className="df-table-info-count">
-            <div aria-live="polite"><span className="df-ti-muted">Exact record count</span><strong>{exact !== null ? integer(exact) : 'Not calculated'}</strong><small>May take time on large tables.</small></div>
-            <Button size="compact" variant="outline" loading={busy} onClick={()=>void count()}><Calculator size={14} aria-hidden="true" />{busy?'Counting…':'Get exact count'}</Button>
+            <div aria-live="polite"><small>{countBusy ? 'Counting records in the background…' : exact ? `Counted at ${new Date(exact.at).toLocaleString()}` : 'Exact count unavailable; showing engine estimate.'}</small></div>
+            <label className="df-ti-muted"><input type="checkbox" checked={autoCount} onChange={e=>onAutoCount(e.target.checked)} /> Auto count</label>
+            <Button size="compact" variant="outline" loading={countBusy} onClick={onCount}><Calculator size={14} aria-hidden="true" />{countBusy?'Counting…':exact ? 'Recount' : 'Get exact count'}</Button>
         </div>
-        {error && <p className="df-ti-error" role="alert">{error}</p>}
+        {countError && <p className="df-ti-error" role="alert">{countError}</p>}
         <section className="df-ti-panel">
             <h4><HardDrive size={15} aria-hidden="true" />Storage distribution</h4>
             {share !== null ? <><div className="df-ti-storage-bar" role="img" aria-label={`Data ${share.toFixed(1)}%, indexes ${(100-share).toFixed(1)}%`}><span style={{width:`${share}%`}}/><span style={{width:`${100-share}%`}}/></div><div className="df-ti-legend"><span><i/>Data · {share.toFixed(1)}% · {bytes(data)}</span><span><i/>Indexes · {(100-share).toFixed(1)}% · {bytes(index)}</span></div></> : <p className="df-ti-muted">{total === '0' ? 'No allocated storage reported.' : 'Storage distribution unavailable.'}</p>}
         </section>
         <div className="df-ti-groups">{groups.map(({title,Icon,details})=><section className="df-ti-panel" key={title}><h4><Icon size={15} aria-hidden="true" />{title}</h4><dl>{details.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value || '—'}</dd></div>)}</dl></section>)}</div>
-        <p className="df-ti-note"><Info size={14} aria-hidden="true" />Storage statistics are engine estimates. Data free may refer to shared tablespace capacity.</p>
+        <p className="df-ti-note"><Info size={14} aria-hidden="true" />{refreshing ? 'Refreshing storage statistics…' : refreshedAt ? `Storage statistics retrieved ${new Date(refreshedAt).toLocaleString()}. ` : ''} Storage values are engine-reported allocations. Free space may be shared.</p>
     </section>;
 }
