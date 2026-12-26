@@ -80,3 +80,8 @@ input:is([type=checkbox],[type=radio]):not(.df-connection-checkbox-control input
 .df-control-tooltip {position:fixed;z-index:2147483647;pointer-events:none;max-width:min(280px,calc(100vw - 16px));padding:5px 8px;border:1px solid var(--app-border);border-radius:5px;background:var(--app-surface);color:var(--app-foreground);font-family:inherit;font-size:11px;line-height:1.4;overflow-wrap:anywhere;box-shadow:0 3px 10px #0004;}
 @media(prefers-reduced-motion:reduce){.df-button{transition:none;}.df-button-spinner{animation:none;}}
 @media(forced-colors:active){.df-input[aria-invalid=true]{border:2px solid Mark;}.df-control-tooltip{border-color:CanvasText;}}
+
+.df-checkbox-label {display:inline-flex;align-items:center;gap:8px;line-height:1.4;cursor:pointer;min-width:0;}
+.df-checkbox-label:has(input[data-size="compact"]) {gap:6px;}
+.df-checkbox-label:has(input:disabled) {cursor:not-allowed;}
+.df-checkbox-label > input {flex-shrink:0;}

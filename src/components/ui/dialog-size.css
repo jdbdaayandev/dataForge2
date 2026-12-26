@@ -6,3 +6,9 @@
 .df-dialog[data-size="workspace"][open]{display:flex;flex-direction:column}
 .df-dialog[data-size="workspace"]>.df-dialog-header,.df-dialog[data-size="workspace"]>.df-dialog-footer{flex:none;padding:6px 10px}
 .df-dialog[data-size="workspace"]>.df-dialog-body{display:flex;flex:1;min-height:0;min-width:0;padding:0;overflow:hidden}
+
+/* Content-sized dialogs; explicit intrinsic height prevents fixed-inset stretching. */
+.df-dialog[data-size="compact"] { width:520px; height:fit-content; min-height:0; max-width:calc(100vw - 32px); max-height:calc(100vh - 32px); overflow:auto; }
+.df-dialog-header > strong {display:flex;align-items:center;gap:8px;min-width:0;}
+.df-dialog-title-icon {display:inline-flex;align-items:center;flex:none;color:var(--app-primary);}
+.df-dialog-title-icon svg {width:17px;height:17px;}

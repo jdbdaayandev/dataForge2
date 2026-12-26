@@ -94,6 +94,12 @@ mod tests {
  #[test] fn footer_mapping(){assert_eq!(footer_code("SET FOREIGN_KEY_CHECKS=@HEXORA_OLD_FK;"),1);assert_eq!(footer_code("SET SESSION SQL_MODE=@HEXORA_OLD_MODE;"),2);assert_eq!(footer_code("SET TIME_ZONE=@HEXORA_OLD_TZ;"),3);}
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all="camelCase")]
+pub struct SqlFileInput { connection_id:String, database:String, path:String, job_id:String, #[serde(default)] continue_on_error:bool }
+#[derive(Clone,Serialize)]
+#[serde(rename_all="camelCase")]
+struct SqlFileProgress { job_id:String, statements:u64, total:u64, failed:u64, message:String }
 // Initial SQL-file mode: deliberately limited to plain DML and table DDL.
 fn script_allowed(s:&str)->bool {
  let u=s.trim().to_ascii_uppercase();
@@ -102,24 +108,26 @@ fn script_allowed(s:&str)->bool {
  && !u.contains("INTO OUTFILE") && !u.contains("INTO DUMPFILE")
 }
 #[tauri::command]
-pub async fn sql_file_execute(app:AppHandle,input:RestoreInput)->Result<u64,String>{
+pub async fn sql_file_execute(app:AppHandle,input:SqlFileInput)->Result<u64,String>{
  let job=super::backup_jobs::Job::start(&input.job_id)?;
  let source=restore_inspect(input.path.clone()).await?;
  if source.compressed{return Err("Select a plain UTF-8 SQL file".into())}
  if input.database.is_empty()||input.database.chars().count()>64||input.database.chars().any(char::is_control)||["mysql","information_schema","performance_schema","sys"].contains(&input.database.to_ascii_lowercase().as_str()){return Err("Invalid destination database".into())}
  let path=input.path.clone();let flag=job.flag();
- let mut r=tauri::async_runtime::spawn_blocking(move||->Result<Box<dyn BufRead+Send>,String>{
- let mut r=reader(&path)?;let mut n=0;while let Some(s)=next_statement(&mut *r)?{super::backup_jobs::check(&flag)?;if !script_allowed(&s){return Err(format!("Unsupported SQL at statement {}. No statements executed.",n+1))}n+=1;}if n==0{return Err("No SQL statements found".into())}reader(&path)
+ let (mut r,total)=tauri::async_runtime::spawn_blocking(move||->Result<(Box<dyn BufRead+Send>,u64),String>{
+ let mut r=reader(&path)?;let mut n=0;while let Some(s)=next_statement(&mut *r)?{super::backup_jobs::check(&flag)?;if !script_allowed(&s){return Err(format!("Unsupported SQL at statement {}. No statements executed.",n+1))}n+=1;}if n==0{return Err("No SQL statements found".into())}Ok((reader(&path)?,n))
  }).await.map_err(err)??;
  job.check()?;let pool=super::pool::get(&input.connection_id).await?;let mut conn=pool.acquire().await.map_err(err)?;conn.close_on_drop();
  let db=format!("USE `{}`",input.database.replace('`',"``"));(&mut *conn).execute(db.as_str()).await.map_err(err)?;
  let mode:String=sqlx::query_scalar("SELECT @@SESSION.sql_mode").fetch_one(&mut *conn).await.map_err(err)?;
  if mode.contains("ANSI_QUOTES")||mode.contains("NO_BACKSLASH_ESCAPES"){return Err("Unsupported session SQL mode".into())}
- let mut n=0u64;
+ let mut n=0u64;let mut failed=0u64;
+ let _=app.emit("hexora-sql-file-progress",SqlFileProgress{job_id:input.job_id.clone(),statements:0,total,failed,message:"Preflight completed".into()});
  loop {job.check().map_err(|e|format!("{e}; {n} statements completed; changes may be partial"))?;
  let (returned,statement)=tauri::async_runtime::spawn_blocking(move||{let s=next_statement(&mut *r);(r,s)}).await.map_err(err)?;r=returned;let Some(s)=statement? else{break};
  job.check()?;if !script_allowed(&s){return Err(format!("Unsupported statement after {n} completed; changes may be partial"))}
- tokio::time::timeout(Duration::from_secs(300),(&mut *conn).execute(s.as_str())).await.map_err(|_|format!("Timed out after {n} statements; changes may be partial"))?.map_err(|e|format!("Statement {} failed; changes may be partial: {e}",n+1))?;
- n+=1;let _=app.emit("hexora-sql-file-progress",RestoreProgress{job_id:input.job_id.clone(),statements:n});}
- Ok(n)
+ let result=tokio::time::timeout(Duration::from_secs(300),(&mut *conn).execute(s.as_str())).await.map_err(|_|format!("Timed out after {n} statements; changes may be partial"))?;
+ let message=match result {Ok(_)=>"Statement completed".to_string(),Err(e)=>{if !input.continue_on_error || !matches!(&e,sqlx::Error::Database(_)){return Err(format!("Statement {} failed; changes may be partial: {e}",n+1))}failed+=1;format!("Statement {} failed (server rejected statement)",n+1)}};
+ n+=1;let _=app.emit("hexora-sql-file-progress",SqlFileProgress{job_id:input.job_id.clone(),statements:n,total,failed,message});}
+ Ok(n-failed)
 }
