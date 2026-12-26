@@ -8,6 +8,7 @@ import { Button } from '../../components/ui';
 import AlterTableDialog from './AlterTableDialog';
 import DdlEditor from './DdlEditor';
 import TableDataWorkspace from './TableDataWorkspace';
+import TableInformation from './TableInformation';
 
 import { databaseHasPendingWork } from './table-drafts';
 import { quoteTableIdentifier as q } from './table-data.service';
@@ -55,7 +56,10 @@ export default function TableWorkspaceTabs({
     const [dataRevision, setDataRevision] = useState(0);
     const [revision, setRevision] = useState(0);
 
-    const [result, setResult] = useState<QueryResult | null>(null);
+    const requestKey = JSON.stringify([pane, connected, tab.connectionId, tab.database, tab.name, revision]);
+    const [loaded, setLoaded] = useState<{ key: string; value: QueryResult } | null>(null);
+    // A previous pane's result must never be rendered as the current pane's metadata.
+    const result = loaded?.key === requestKey ? loaded.value : null;
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
     const [busy, setBusy] = useState(false);
@@ -63,7 +67,7 @@ export default function TableWorkspaceTabs({
     useEffect(() => {
         let active = true;
 
-        setResult(null);
+        setLoaded(null);
         setError('');
         setBusy(false);
 
@@ -147,8 +151,10 @@ export default function TableWorkspaceTabs({
                             DATA_LENGTH,
                             INDEX_LENGTH,
                             AUTO_INCREMENT,
-                            CREATE_TIME
-                        FROM information_schema.TABLES
+                            CREATE_TIME, UPDATE_TIME, ROW_FORMAT, AVG_ROW_LENGTH, DATA_FREE, TABLE_COMMENT,
+                            (SELECT COUNT(*) FROM information_schema.COLUMNS c WHERE c.TABLE_SCHEMA = t.TABLE_SCHEMA AND c.TABLE_NAME = t.TABLE_NAME) AS COLUMN_COUNT,
+                            (SELECT COUNT(DISTINCT INDEX_NAME) FROM information_schema.STATISTICS i WHERE i.TABLE_SCHEMA = t.TABLE_SCHEMA AND i.TABLE_NAME = t.TABLE_NAME) AS INDEX_COUNT
+                        FROM information_schema.TABLES t
                         WHERE ${where}
                     `;
                     break;
@@ -168,7 +174,7 @@ export default function TableWorkspaceTabs({
         void load()
             .then((response) => {
                 if (active) {
-                    setResult(response);
+                    if (response) setLoaded({ key: requestKey, value: response });
                 }
             })
             .catch((error) => {
@@ -186,6 +192,7 @@ export default function TableWorkspaceTabs({
             active = false;
         };
     }, [
+        requestKey,
         pane,
         connected,
         tab.connectionId,
@@ -444,7 +451,9 @@ export default function TableWorkspaceTabs({
                                     <p>Results truncated.</p>
                                 )}
 
-                                {pane === 'DDL' ? (
+                                {pane === 'Info' ? (
+                                    <TableInformation key={JSON.stringify([tab.connectionId, tab.database, tab.name, revision])} tab={tab} result={result} />
+                                ) : pane === 'DDL' ? (
                                     ddl ? (
                                         <DdlEditor
                                             tabId={tab.id}

@@ -142,9 +142,17 @@ fn simple_select(t: &[String]) -> bool {
     let Some(from) = t.iter().position(|v| v == "FROM") else { return false; };
     if from < 2 || from + 1 >= t.len() || !name(&t[from+1]) { return false; }
     let projection = &t[1..from];
-    if !(projection.len() == 1 && projection[0] == "*") &&
+    let aggregate = projection.len() == 4 &&
+        matches!(projection[0].as_str(), "COUNT" | "SUM" | "AVG" | "MIN" | "MAX") &&
+        projection[1] == "(" && projection[3] == ")" &&
+        (name(&projection[2]) || (projection[0] == "COUNT" && (projection[2] == "*" || number(&projection[2]))));
+    if !aggregate && !(projection.len() == 1 && projection[0] == "*") &&
         !(projection.len() % 2 == 1 && projection.iter().enumerate().all(|(i,v)| if i%2==0 { name(v) } else { v == "," })) { return false; }
     let mut tail = &t[from+2..];
+    if tail.first().map(String::as_str) == Some(".") {
+        if !tail.get(1).map_or(false, |v| name(v)) { return false; }
+        tail = &tail[2..];
+    }
     // Recognize a single column-to-integer comparison; never accept arbitrary expressions.
     if tail.first().map(String::as_str) == Some("WHERE") {
         if tail.len() < 4 || !name(&tail[1]) { return false; }
@@ -263,3 +271,16 @@ fn score(risk: RiskLevel) -> u8 {
     match risk { RiskLevel::Low => 15, RiskLevel::Moderate => 40, RiskLevel::High => 75, RiskLevel::Unknown => 85, RiskLevel::Critical => 100 }
 }
 pub mod impact;
+
+#[cfg(test)]
+mod aggregate_tests {
+    use super::*;
+    #[test] fn safe_aggregates() {
+        for sql in ["SELECT COUNT(*) FROM benchmark_records", "SELECT COUNT(*) FROM `db`.`t`", "SELECT SUM(amount) FROM t", "SELECT AVG(amount) FROM t", "SELECT MIN(id) FROM t", "SELECT MAX(id) FROM t"] {
+            let a = analyze(sql); assert_eq!(a.risk, RiskLevel::Low, "{}", sql); assert!(!a.requires_confirmation);
+        }
+    }
+    #[test] fn unsafe_aggregates() {
+        for sql in ["SELECT COUNT(f()) FROM t", "SELECT COUNT(*) FROM t FOR UPDATE", "SELECT COUNT(*) FROM t INTO OUTFILE 'x'", "SELECT COUNT(*) FROM t; DROP TABLE t", "SELECT custom(id) FROM t"] { assert!(analyze(sql).requires_confirmation, "{}", sql); }
+    }
+}

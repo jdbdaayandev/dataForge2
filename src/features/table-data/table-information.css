@@ -1,0 +1,8 @@
+.df-table-information{max-width:960px;padding:12px;display:grid;gap:16px;}
+.df-table-information h3,.df-table-information p,.df-table-information dl{margin:0;}
+.df-table-info-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;}
+.df-table-info-cards>div{border:1px solid var(--app-border);border-radius:6px;padding:12px;display:grid;gap:8px;}
+.df-table-info-cards strong{font-size:20px;font-variant-numeric:tabular-nums;}
+.df-table-info-count{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.df-table-information dl>div{display:grid;grid-template-columns:minmax(120px,1fr) 2fr;gap:12px;padding:8px;border-bottom:1px solid var(--app-border);}
+.df-table-information dd{margin:0;overflow-wrap:anywhere;user-select:text;}
