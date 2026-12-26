@@ -120,3 +120,34 @@ mod tests {
     #[test] fn rejects_injection() { for (u,h,p) in [("x'", "localhost", "LongPassword!42"), ("demo", "x';--", "LongPassword!42"), ("demo", "localhost", "LongPassword'42"), ("demo", "localhost", "LongPassword\\42")] { assert!(statement(u,h,p).is_err()); } }
     #[test] fn rejects_short_password() { assert!(statement("demo", "localhost", "short").is_err()); }
 }
+
+// Read only direct, visible privilege metadata; never retrieve authentication hashes.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountPrivilege {
+    scope: String,
+    schema: Option<String>,
+    table: Option<String>,
+    column: Option<String>,
+    privilege: String,
+    grantable: String,
+}
+
+#[tauri::command]
+pub async fn database_account_privileges(window: tauri::WebviewWindow, connection_id: String, user: String, host: String) -> Result<Vec<AccountPrivilege>, String> {
+    if window.label() != "main" { return Err("Privilege inspection is unavailable in this window.".into()); }
+    let grantee = account_literal(&user, &host)?;
+    let pool = pool::get(&connection_id).await?;
+    let sql = "SELECT 'Global', NULL, NULL, NULL, PRIVILEGE_TYPE, IS_GRANTABLE FROM information_schema.USER_PRIVILEGES WHERE GRANTEE = ? \
+        UNION ALL SELECT 'Database', TABLE_SCHEMA, NULL, NULL, PRIVILEGE_TYPE, IS_GRANTABLE FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE = ? \
+        UNION ALL SELECT 'Table', TABLE_SCHEMA, TABLE_NAME, NULL, PRIVILEGE_TYPE, IS_GRANTABLE FROM information_schema.TABLE_PRIVILEGES WHERE GRANTEE = ? \
+        UNION ALL SELECT 'Column', TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME, PRIVILEGE_TYPE, IS_GRANTABLE FROM information_schema.COLUMN_PRIVILEGES WHERE GRANTEE = ? \
+        ORDER BY 1, 2, 3, 4, 5 LIMIT 10001";
+    type PrivilegeRow = (String, Option<String>, Option<String>, Option<String>, String, String);
+    let rows = tokio::time::timeout(Duration::from_secs(15), sqlx::query_as::<_, PrivilegeRow>(sql)
+        .bind(&grantee).bind(&grantee).bind(&grantee).bind(&grantee).fetch_all(&pool))
+        .await.map_err(|_| "Privilege inspection timed out.".to_string())?
+        .map_err(|_| "Unable to read privilege metadata. Check server compatibility and permissions.".to_string())?;
+    if rows.len() > 10000 { return Err("Privilege inventory exceeds 10,000 entries; inspection is incomplete.".into()); }
+    Ok(rows.into_iter().map(|(scope,schema,table,column,privilege,grantable)| AccountPrivilege {scope,schema,table,column,privilege,grantable}).collect())
+}

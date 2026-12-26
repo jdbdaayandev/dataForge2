@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Button, Input } from '../../components/ui';
 import { EmptyState, Feedback } from '../../components/ui/Feedback';
-import { Plus, RefreshCw, UserRound, KeyRound, Pencil, Trash2 } from 'lucide-react';
+import { Plus, RefreshCw, UserRound, KeyRound, Pencil, Trash2, Shield } from 'lucide-react';
+import AccountPrivileges from './AccountPrivileges';
 import CreateAccount from './CreateAccount';
 import ChangePassword from './ChangePassword';
 import ModifyAccount from './ModifyAccount';
@@ -11,6 +12,7 @@ import { executeQuery } from '../query/query.service';
 type Account = { user: string; host: string };
 const supported=(a:Account)=>/^[A-Za-z0-9_-]{1,16}$/.test(a.user)&&/^[A-Za-z0-9.\-_:%]{1,60}$/.test(a.host);
 export default function UserManagement({connectionId}:{connectionId:string}) {
+ const [privileges,setPrivileges]=useState<Account|null>(null);
  const [modifying,setModifying]=useState<{account:Account;mode:'rename'|'delete'}|null>(null);
  const [changing,setChanging]=useState<Account|null>(null);
  const [notice,setNotice]=useState('');
@@ -39,10 +41,11 @@ export default function UserManagement({connectionId}:{connectionId:string}) {
   {loading || error || !visible.length ? <div className="hex-admin-account-table" style={{display:'flex',flexDirection:'column',justifyContent:'center'}}>
    {loading ? <EmptyState loading title="Loading accounts…"/> : error ? <EmptyState tone="error" title="Unable to load accounts" description="Check the connection and permission to read mysql.user." onRetry={()=>setRevision(v=>v+1)}/> : accounts.length ? <EmptyState title="No matching accounts" description="Try another username or host." action={<Button size="compact" variant="outline" onClick={()=>setSearch('')}>Clear search</Button>}/> : <EmptyState title="No accounts returned" description="No database accounts were returned by the server." onRetry={()=>setRevision(v=>v+1)}/>}
   </div> : <>
-   <div className="hex-admin-account-table"><table><thead><tr><th scope="col">User</th><th scope="col">Host</th><th scope="col">Actions</th></tr></thead><tbody>{visible.map(a=><tr key={JSON.stringify([a.user,a.host])}><td><span className="hex-admin-account-name"><UserRound size={14}/>{a.user||'(anonymous)'}</span></td><td>{a.host}</td><td><Button size="compact" disabled={!/^[A-Za-z0-9_-]{1,16}$/.test(a.user)||!/^[A-Za-z0-9.\-_:%]{1,60}$/.test(a.host)} onClick={()=>{setNotice('');setChanging(a);}}><KeyRound size={14}/>Change password</Button> <Button size="compact" disabled={!supported(a)} onClick={()=>setModifying({account:a,mode:'rename'})}><Pencil size={14}/>Rename</Button> <Button size="compact" disabled={!supported(a)} onClick={()=>setModifying({account:a,mode:'delete'})}><Trash2 size={14}/>Delete</Button></td></tr>)}</tbody></table></div>
+   <div className="hex-admin-account-table"><table><thead><tr><th scope="col">User</th><th scope="col">Host</th><th scope="col">Actions</th></tr></thead><tbody>{visible.map(a=><tr key={JSON.stringify([a.user,a.host])}><td><span className="hex-admin-account-name"><UserRound size={14}/>{a.user||'(anonymous)'}</span></td><td>{a.host}</td><td><Button size="compact" disabled={!supported(a)} onClick={()=>setPrivileges(a)}><Shield size={14}/>Privileges</Button> <Button size="compact" disabled={!/^[A-Za-z0-9_-]{1,16}$/.test(a.user)||!/^[A-Za-z0-9.\-_:%]{1,60}$/.test(a.host)} onClick={()=>{setNotice('');setChanging(a);}}><KeyRound size={14}/>Change password</Button> <Button size="compact" disabled={!supported(a)} onClick={()=>setModifying({account:a,mode:'rename'})}><Pencil size={14}/>Rename</Button> <Button size="compact" disabled={!supported(a)} onClick={()=>setModifying({account:a,mode:'delete'})}><Trash2 size={14}/>Delete</Button></td></tr>)}</tbody></table></div>
   </>}
   <footer className="hex-admin-footer" role="status">{loading?"Loading…":error?"Account inventory unavailable":`${visible.length} of ${accounts.length} accounts${truncated?" · Result limited":""}`}</footer>
   {notice&&<Feedback tone="success">{notice}</Feedback>}
+  {privileges&&<AccountPrivileges key={JSON.stringify([connectionId,privileges])} connectionId={connectionId} account={privileges} onClose={()=>setPrivileges(null)}/>}
   {modifying&&<ModifyAccount connectionId={connectionId} {...modifying} onClose={()=>setModifying(null)} onDone={()=>{setModifying(null);setNotice('Account updated.');setRevision(v=>v+1);}} onUncertain={()=>{setRevision(v=>v+1);}}/>}
   {changing&&<ChangePassword connectionId={connectionId} account={changing} onClose={()=>setChanging(null)} onChanged={()=>{setChanging(null);setNotice('Password changed. Update saved connection credentials if applicable.');}}/>}
   {creating&&<CreateAccount connectionId={connectionId} onClose={()=>setCreating(false)} onCreated={()=>{setCreating(false);setRevision(v=>v+1);}}/>}
