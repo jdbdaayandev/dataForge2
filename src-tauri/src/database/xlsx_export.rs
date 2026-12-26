@@ -18,7 +18,7 @@ fn quote(s:&str)->Result<String,String>{
 }
 struct Partial(PathBuf);
 impl Drop for Partial {fn drop(&mut self){let _=std::fs::remove_file(&self.0);}}
-const MAX_ROWS:u32=1_048_576;
+pub(super) const MAX_ROWS:u32=1_048_576;
 const NS:&str="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const REL:&str="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const PKG:&str="http://schemas.openxmlformats.org/package/2006/relationships";
@@ -38,7 +38,7 @@ fn xml(s:&str)->Result<String,String>{
     Ok(out)
 }
 fn col(mut n:usize)->String{let mut v=Vec::new();while n>0{n-=1;v.push((b'A'+(n%26) as u8) as char);n/=26;}v.iter().rev().collect()}
-fn write_row(z:&mut ZipWriter<File>, n:u32, values:&[Option<String>])->Result<(),String>{
+pub(super) fn write_row(z:&mut ZipWriter<File>, n:u32, values:&[Option<String>])->Result<(),String>{
     write!(z,"<row r=\"{n}\">").map_err(err)?;
     for (i,value) in values.iter().enumerate(){if let Some(v)=value{
         write!(z,"<c r=\"{}{n}\" t=\"inlineStr\"><is><t xml:space=\"preserve\">{}</t></is></c>",col(i+1),xml(v)?).map_err(err)?;
@@ -47,13 +47,13 @@ fn write_row(z:&mut ZipWriter<File>, n:u32, values:&[Option<String>])->Result<()
 }
 fn start(z:&mut ZipWriter<File>,name:&str)->Result<(),String>{z.start_file(name,SimpleFileOptions::default().compression_method(CompressionMethod::Deflated).large_file(true)).map_err(err)}
 fn part(z:&mut ZipWriter<File>,name:&str,body:&str)->Result<(),String>{start(z,name)?;z.write_all(body.as_bytes()).map_err(err)}
-fn sheet(z:&mut ZipWriter<File>,n:u32,headers:&[Option<String>])->Result<u32,String>{
+pub(super) fn sheet(z:&mut ZipWriter<File>,n:u32,headers:&[Option<String>])->Result<u32,String>{
     start(z,&format!("xl/worksheets/sheet{n}.xml"))?;
     write!(z,"<worksheet xmlns=\"{NS}\"><sheetData>").map_err(err)?;
     if !headers.is_empty(){write_row(z,1,headers)?;Ok(1)}else{Ok(0)}
 }
-fn finish_sheet(z:&mut ZipWriter<File>)->Result<(),String>{z.write_all(b"</sheetData></worksheet>").map_err(err)}
-fn manifest(z:&mut ZipWriter<File>,n:u32)->Result<(),String>{
+pub(super) fn finish_sheet(z:&mut ZipWriter<File>)->Result<(),String>{z.write_all(b"</sheetData></worksheet>").map_err(err)}
+pub(super) fn manifest(z:&mut ZipWriter<File>,n:u32)->Result<(),String>{
     let mut types=String::from("<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>");
     let mut workbook=format!("<workbook xmlns=\"{NS}\" xmlns:r=\"{REL}\"><sheets>");
     let mut rels=format!("<Relationships xmlns=\"{PKG}\">");

@@ -61,3 +61,30 @@ export async function streamResult(format: 'csv'|'json', name: string, result: Q
         const path=await call('finish',id); progress(rows.length); return path;
     } catch(e) { await call('abort',id).catch(()=>{}); throw e; }
 }
+
+/** Write bounded batches of inline-string cells to the native Excel ZIP writer. */
+export async function streamExcel(name: string, result: QueryResult, rows: QueryCell[][], indices: number[], headers: boolean, progress: (n:number)=>void, signal: AbortSignal) {
+    const call = (action:string,id:string,chunk?:string) => invoke<string>('workspace_stream_result',{action,id,format:'xlsx',name,chunk});
+    const check = () => { if(signal.aborted) throw new Error('Export cancelled'); };
+    check();
+    const id = await call('begin','',JSON.stringify([indices.length,headers?indices.map(i=>result.columns[i].name):[]]));
+    let batch:string[]=[]; let size=0; let written=0;
+    async function flush() {
+        check(); if(!batch.length)return;
+        await call('append',id,'['+batch.join(',')+']');
+        written+=batch.length; batch=[]; size=0; progress(written);
+        await new Promise<void>(r=>setTimeout(r,0));
+    }
+    try {
+        for(const row of rows) {
+            check();
+            const values=indices.map(i=>exportValue(row[i]));
+            if(values.some(v=>v!==null && v.length>32767)) throw Error('Cell exceeds Excel’s 32767-character limit');
+            const encoded=JSON.stringify(values);
+            if(encoded.length>2_000_000) throw Error('Excel row exceeds streaming chunk limit; export fewer columns or use CSV');
+            if(batch.length>=512 || size+encoded.length>262144) await flush();
+            batch.push(encoded); size+=encoded.length+1;
+        }
+        await flush(); check(); const path=await call('finish',id); progress(rows.length); return path;
+    } catch(e) { await call('abort',id).catch(()=>{}); throw e; }
+}
