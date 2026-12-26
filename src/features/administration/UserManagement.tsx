@@ -1,0 +1,35 @@
+import { useEffect, useState } from 'react';
+import { Button, Input } from '../../components/ui';
+import { executeQuery } from '../query/query.service';
+
+type Account = { user: string; host: string };
+export default function UserManagement({connectionId}:{connectionId:string}) {
+ const [accounts,setAccounts]=useState<Account[]>([]);
+ const [search,setSearch]=useState('');
+ const [revision,setRevision]=useState(0);
+ const [loading,setLoading]=useState(true);
+ const [error,setError]=useState(false);
+ const [truncated,setTruncated]=useState(false);
+ useEffect(()=>{
+  let active=true;
+  setLoading(true);setError(false);setAccounts([]);setTruncated(false);
+  void executeQuery({connectionId,database:null,sql:'SELECT User, Host FROM mysql.user ORDER BY User, Host',resultLimit:10000,timeoutSeconds:15}).then(result=>{
+   if(!active)return;
+   const rows:Account[]=[];
+   for(const row of result.rows){const [user,host]=row;if(user?.kind==='text'&&host?.kind==='text')rows.push({user:user.value,host:host.value});}
+   setAccounts(rows);setTruncated(result.truncated);
+  }).catch(()=>{if(active)setError(true);}).finally(()=>{if(active)setLoading(false);});
+  return ()=>{active=false;};
+ },[connectionId,revision]);
+ const needle=search.trim().toLowerCase();
+ const visible=accounts.filter(a=>`${a.user}@${a.host}`.toLowerCase().includes(needle));
+ return <section className="hex-admin-users" aria-busy={loading}>
+  <div className="hex-admin-user-toolbar"><Input aria-label="Search accounts" placeholder="Search user or host" value={search} onChange={e=>setSearch(e.target.value)}/><Button disabled={loading} onClick={()=>setRevision(v=>v+1)}>Refresh accounts</Button></div>
+  {loading?<p role="status">Loading accounts…</p>:error?<p role="alert">Unable to read accounts. Check the connection and permission to read mysql.user, then retry.</p>:<>
+   <p role="status">{visible.length} of {accounts.length} loaded accounts{truncated?' (server result limited)':''}</p>
+   <div className="hex-admin-account-table"><table><thead><tr><th scope="col">User</th><th scope="col">Host</th></tr></thead><tbody>{visible.map(a=><tr key={JSON.stringify([a.user,a.host])}><td>{a.user||'(anonymous)'}</td><td>{a.host}</td></tr>)}</tbody></table></div>
+   {!visible.length&&<p>{accounts.length?'No matching accounts.':'No accounts returned.'}</p>}
+  </>}
+  <p>Read-only account inventory. Passwords and authentication hashes are not requested. Account changes require a dedicated secure backend.</p>
+ </section>;
+}
