@@ -85,3 +85,13 @@ input:is([type=checkbox],[type=radio]):not(.df-connection-checkbox-control input
 .df-checkbox-label:has(input[data-size="compact"]) {gap:6px;}
 .df-checkbox-label:has(input:disabled) {cursor:not-allowed;}
 .df-checkbox-label > input {flex-shrink:0;}
+
+/* Phase 16.6.5: keyboard focus without changing control geometry. */
+:is(.app-shell,.df-dialog) :is(button,a[href],input,select,textarea,[role="button"],[role="tab"],[role="menuitem"],[role="treeitem"]):focus-visible:not(:disabled):not(.monaco-editor *):not(.df-connection-checkbox-control input) {
+ outline:2px solid var(--app-primary,#2563eb); outline-offset:-2px;
+}
+.df-connection-checkbox-control:has(input:focus-visible) {outline:2px solid var(--app-primary,#2563eb);outline-offset:2px;}
+@media (forced-colors:active) {
+ :is(.app-shell,.df-dialog) :is(button,a[href],input,select,textarea,[role="button"],[role="tab"],[role="menuitem"],[role="treeitem"]):focus-visible:not(.monaco-editor *) {outline:2px solid Highlight;outline-offset:-2px;}
+ .df-connection-checkbox-control:has(input:focus-visible){outline:2px solid Highlight;}
+}
