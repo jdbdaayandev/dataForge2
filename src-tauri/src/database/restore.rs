@@ -140,7 +140,7 @@ fn detect_script_encoding(sample: &[u8]) -> &'static encoding_rs::Encoding {
 pub async fn sql_file_detect_encoding(path:String)->Result<String,String>{
  let source=restore_inspect(path.clone()).await?;
  if source.compressed{return Err("Select a plain SQL file".into())}
- tauri::async_runtime::spawn_blocking(move||{let mut sample=Vec::new();fs::File::open(path).map_err(err)?.take(65536).read_to_end(&mut sample).map_err(err)?;Ok(detect_script_encoding(&sample).name().to_string())}).await.map_err(err)?
+ tauri::async_runtime::spawn_blocking(move||{let mut sample=Vec::new();fs::File::open(path).map_err(err)?.take(65536).read_to_end(&mut sample).map_err(err)?;Ok(if sample.starts_with(&[0xef,0xbb,0xbf]) { "UTF-8 with BOM".to_string() } else { detect_script_encoding(&sample).name().to_string() })}).await.map_err(err)?
 }
 // Bounded streaming conversion for strict ISO-8859-1 and ASCII.
 struct SingleByteReader<R>{inner:R,pending:Option<u8>,ascii:bool}
@@ -154,6 +154,20 @@ impl<R:Read> Read for SingleByteReader<R>{
   }Ok(n)
  }
 }
+// Explicit BOM mode requires a UTF-8 signature; ordinary UTF-8 accepts either form.
+fn select_script_encoding(sample:&[u8], encoding:&str)->Result<&'static encoding_rs::Encoding,String>{
+ use encoding_rs::Encoding;
+ let selected=match encoding {
+  "auto"=>detect_script_encoding(sample),
+  "utf-8-bom"=>{
+   if !sample.starts_with(&[0xef,0xbb,0xbf]){return Err("UTF-8 with BOM selected, but the file has no UTF-8 BOM. Select UTF-8 or Auto Detect.".into())}
+   encoding_rs::UTF_8
+  },
+  _=>Encoding::for_label(encoding.as_bytes()).ok_or_else(||"Unsupported encoding".to_string())?,
+ };
+ if let Some((bom,_))=Encoding::for_bom(sample){if bom!=selected{return Err("Selected encoding conflicts with file BOM".into())}}
+ Ok(selected)
+}
 fn script_reader(path:&str,encoding:&str)->Result<ScriptReader,String>{
  use encoding_rs::Encoding;
  let mut file=fs::File::open(path).map_err(err)?;
@@ -163,8 +177,7 @@ fn script_reader(path:&str,encoding:&str)->Result<ScriptReader,String>{
   let reader=SingleByteReader{inner:BufReader::new(fs::File::open(path).map_err(err)?),pending:None,ascii:encoding=="ascii-strict"};
   return Ok(ScriptReader{r:Box::new(BufReader::new(reader)),delimiter:vec![b';']});
  }
- let selected=if encoding=="auto"{detect_script_encoding(&sample)}else{Encoding::for_label(encoding.as_bytes()).ok_or_else(||"Unsupported encoding".to_string())?};
- if let Some((bom,_))=Encoding::for_bom(&sample){if bom!=selected{return Err("Selected encoding conflicts with file BOM".into())}}
+ let selected=select_script_encoding(&sample,encoding)?;
  let file=fs::File::open(path).map_err(err)?;
  let decoder=encoding_rs_io::DecodeReaderBytesBuilder::new().encoding(Some(selected)).strip_bom(true).build(file);
  Ok(ScriptReader{r:Box::new(BufReader::new(decoder)),delimiter:vec![b';']})
@@ -201,6 +214,19 @@ pub async fn sql_file_execute(app:AppHandle,input:SqlFileInput)->Result<u64,Stri
 
 #[cfg(test)]
 mod script_tests {
+ #[test] fn utf8_bom_modes(){
+  use super::*;
+  let bom=b"\xef\xbb\xbfSELECT 1;";
+  let plain=b"SELECT 1;";
+  assert_eq!(select_script_encoding(bom,"utf-8-bom").unwrap(),encoding_rs::UTF_8);
+  assert!(select_script_encoding(plain,"utf-8-bom").is_err());
+  assert_eq!(select_script_encoding(plain,"utf-8").unwrap(),encoding_rs::UTF_8);
+  assert_eq!(select_script_encoding(bom,"utf-8").unwrap(),encoding_rs::UTF_8);
+  assert_eq!(select_script_encoding(bom,"auto").unwrap(),encoding_rs::UTF_8);
+  assert!(select_script_encoding(bom,"windows-1252").is_err());
+  assert!(select_script_encoding(b"\xff\xfeS\x00","utf-8").is_err());
+ }
+
  #[test] fn strict_latin1(){use super::*;let mut r=SingleByteReader{inner:std::io::Cursor::new(vec![0x80,0xe9]),pending:None,ascii:false};let mut result=String::new();r.read_to_string(&mut result).unwrap();assert_eq!(result,"\u{80}é");}
  #[test] fn strict_ascii(){use super::*;let mut r=SingleByteReader{inner:std::io::Cursor::new(vec![0xe9]),pending:None,ascii:true};let mut result=Vec::new();assert!(r.read_to_end(&mut result).is_err());}
  use super::*;
