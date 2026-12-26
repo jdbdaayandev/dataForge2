@@ -37,7 +37,7 @@
 .df-pending th,.df-pending td{padding:4px 8px;border-bottom:1px solid var(--app-border);white-space:nowrap;}
 .df-pending th{position:sticky;top:0;background:var(--app-surface);}
 .df-pending-detail{max-width:420px;overflow:hidden;text-overflow:ellipsis;}
-.df-pending td[data-kind=delete]{color:#ef4444;}.df-pending td[data-kind=insert]{color:#22a06b;}.df-pending td[data-kind=update]{color:#d49a38;}
+.df-pending td[data-kind=delete]{color:var(--app-danger);}.df-pending td[data-kind=insert]{color:var(--app-success);}.df-pending td[data-kind=update]{color:var(--app-warning);}
 
 .df-server-filter { flex: 0 0 auto; max-height: 200px; overflow: auto; padding: 4px 8px; font-size: 11px; }
 .df-server-filter fieldset { margin: 0; padding: 4px; border: 1px solid var(--border, #8885); min-width: 0; }

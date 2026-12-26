@@ -37,7 +37,7 @@
 .df-result-details dl { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:6px 18px; margin:0; }
 .df-result-details dt { color:var(--app-muted); }
 .df-result-details dd { margin:0; }
-.df-message-error { color:#e05252; }
+.df-message-error { color:var(--app-danger); }
 .df-result-footer { display:flex; justify-content:space-between; gap:8px; border-top:1px solid var(--app-border); border-bottom:0; }
 
 /* Compact desktop result tools and range selection */
@@ -70,7 +70,7 @@
 .df-pagination-inline button { height:22px; padding:2px 4px; }
 .df-pagination-jump { display:flex; align-items:center; gap:4px; margin:0 4px; }
 .df-pagination-jump input { width:40px; height:22px; box-sizing:border-box; padding:2px 4px!important; }
-.df-pagination-jump input[aria-invalid=true] { border-color:#e05252; }
+.df-pagination-jump input[aria-invalid=true] { border-color:var(--app-danger); }
 .df-pagination-inline .df-connection-select { position:relative; width:76px; }
 .df-pagination-inline .df-connection-select-trigger { width:100%; min-height:22px; height:22px; display:flex; justify-content:space-between; font-size:11px; }
 .df-pagination-inline .df-connection-options { position:absolute; top:auto; bottom:calc(100% + 3px); z-index:20; min-width:76px; max-height:150px; overflow:auto; background:var(--app-surface); border:1px solid var(--app-border); }

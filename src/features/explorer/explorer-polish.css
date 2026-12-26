@@ -18,12 +18,12 @@
 .df-explorer-more { width:22px; height:22px; }
 .df-explorer-context-item { font-size:11px; }
 .df-explorer-details { font-size:10px; }
-.df-explorer-db i[data-state="connected"] { background:#22c55e; }
-.df-explorer-db i[data-state="connecting"], .df-explorer-db i[data-state="disconnecting"] { background:#eab308; }
+.df-explorer-db i[data-state="connected"] { background:var(--app-success); }
+.df-explorer-db i[data-state="connecting"], .df-explorer-db i[data-state="disconnecting"] { background:var(--app-warning); }
 .df-session-spinner { animation:df-session-spin 1s linear infinite; }
 @keyframes df-session-spin { to { transform:rotate(360deg); } }
 
-.df-explorer-db i[data-state="unavailable"] { background: #d97706; }
+.df-explorer-db i[data-state="unavailable"] { background: var(--app-warning); }
 
 
 .df-schema-list { margin-left: 22px; padding-left: 7px; border-left: 1px solid var(--app-border); }

@@ -6,7 +6,7 @@
 .hex-guardian-warning footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .hex-guardian-warning button { padding: 5px 12px; border: 1px solid var(--app-border, GrayText); border-radius: 4px; }
 .hex-guardian-warning .hex-guardian-apply { background: #b91c1c; color: white; }
-.hex-production-label { color: #e87945; font-size: 11px; white-space: nowrap; }
+.hex-production-label { color: var(--app-warning); font-size: 11px; white-space: nowrap; }
 
 /* Scoped query toolbar controls; do not affect connection dialogs. */
 .df-execution-toolbar { flex-wrap: wrap; column-gap: 6px; row-gap: 5px; }
@@ -38,8 +38,3 @@
 .hex-query-context .df-connection-options { z-index:100; }
 .hex-query-context > button:not(.df-button) { border:1px solid var(--app-border); border-radius:4px; padding:4px 8px; background:var(--app-surface); color:var(--app-foreground); }
 .hex-query-context > button:disabled { opacity:.45; }
-.hex-recovery-panel { border-radius:6px; gap:8px; }
-.hex-recovery-panel > strong { display:flex; align-items:center; justify-content:space-between; }
-.hex-recovery-optional { font-weight:400; opacity:.7; }
-.hex-recovery-target { font-family:monospace; overflow-wrap:anywhere; }
-.hex-recovery-panel > button { align-self:flex-start; }

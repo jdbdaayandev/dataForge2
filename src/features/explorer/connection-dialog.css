@@ -43,4 +43,4 @@
 
 .df-connection-actions .df-test-connection { margin-right:auto; }
 .df-connection-success { display:flex; align-items:center; gap:6px; margin:0; color:var(--app-foreground); overflow-wrap:anywhere; }
-.df-connection-success svg { color:#22c55e; flex:none; }
+.df-connection-success svg { color:var(--app-success); flex:none; }
