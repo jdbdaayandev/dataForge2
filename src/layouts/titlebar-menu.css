@@ -16,3 +16,10 @@
 .hex-palette-launcher kbd { display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; box-sizing:border-box; height:18px; padding:0 4px; border:1px solid var(--app-border); border-radius:3px; background:transparent; color:var(--app-muted); font:inherit; font-size:10px; line-height:14px; white-space:nowrap; }
 @media(max-width:1100px) { .hex-palette-launcher kbd { display:none; } }
 @media(max-width:780px) { .app-shell .hex-integrated-titlebar .menu-anchor > button.hex-menu-trigger { padding-inline:4px; } .hex-integrated-titlebar .window-buttons button { width:32px; } .hex-palette-launcher span { display:none; } .hex-palette-launcher { width:30px; padding:0; } }
+
+/* Solid, theme-aware title bar; keep existing layout and controls. */
+:root .app-shell .titlebar.hex-integrated-titlebar {
+  background: var(--hex-chrome, var(--app-surface));
+  color: var(--app-foreground);
+  border-bottom-color: var(--app-border);
+}
