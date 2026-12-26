@@ -3,6 +3,7 @@ import ProcedureExecution from './ProcedureExecution';
 import ProcedureActions from './ProcedureActions';
 import { useEffect, useState } from 'react';
 import { Copy, RefreshCw } from 'lucide-react';
+import { EmptyState } from '../../components/ui/Feedback';
 import { Button } from '../../components/ui';
 import DdlEditor from '../table-data/DdlEditor';
 import type { ObjectTab } from '../workspace/useWorkspace';
@@ -43,9 +44,9 @@ export default function ProcedureWorkspace({tab, connected}: {tab: ObjectTab; co
         </div>
         {(pane === 'Definition' || pane === 'Info') && connected && !busy && definition && <ProcedureActions tab={tab} definition={definition} onDone={()=>{setNotice("Change applied; refresh Explorer to update the object list.");setRevision(v=>v+1);}}/>}
         <div className="hx-procedure-body">
-            {!connected ? <p>Connection unavailable.</p> : busy ? <p role="status">Loading procedure definition…</p> : error ? <p role="alert">{error}</p> : definition ? pane === 'Definition' ? <DdlEditor tabId={`procedure:${tab.id}`} value={definition.ddl}/> : pane === 'Execute' ? <ProcedureExecution key={tab.id+':'+revision} tab={tab} definition={definition}/> : pane === 'Dependencies' ? <ObjectDependencies key={revision} tab={tab} kind="procedure"/> : <dl>
+            {!connected ? <EmptyState tone="disconnected" title="Connection unavailable"/> : busy ? <EmptyState loading title="Loading procedure definition…"/> : error ? <EmptyState tone="error" title="Unable to load procedure" description={error} onRetry={()=>setRevision(v=>v+1)}/> : definition ? pane === 'Definition' ? <DdlEditor tabId={`procedure:${tab.id}`} value={definition.ddl}/> : pane === 'Execute' ? <ProcedureExecution key={tab.id+':'+revision} tab={tab} definition={definition}/> : pane === 'Dependencies' ? <ObjectDependencies key={revision} tab={tab} kind="procedure"/> : <dl>
                 {Object.entries({'Database':definition.database,'Procedure':definition.name,'SQL mode':definition.sqlMode,'Client character set':definition.characterSetClient,'Connection collation':definition.collationConnection}).map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value ?? 'Unavailable'}</dd></div>)}
-            </dl> : null}
+            </dl> : <EmptyState title="No definition available" onRetry={()=>setRevision(v=>v+1)}/>}
         </div>
     </div>;
 }
