@@ -12,3 +12,7 @@
 .hex-process-confirm{display:flex;flex-direction:column;gap:8px;color:var(--app-foreground)}
 .hex-process-confirm p{margin:0;font-size:12px}
 .hex-process-confirm label{display:flex;flex-direction:column;gap:4px}
+
+.hex-process-summary{display:flex;flex-wrap:wrap;gap:6px 20px;padding:6px 12px;border-bottom:1px solid var(--app-border);font-size:11px;color:var(--app-muted)}
+.hex-process-summary strong{color:var(--app-foreground);font-variant-numeric:tabular-nums;margin-left:4px}
+.hex-process-long{color:var(--app-warning);font-weight:600}
