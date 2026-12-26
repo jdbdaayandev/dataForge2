@@ -122,7 +122,7 @@ fn modification_risk(t: &[String]) -> Option<(RiskLevel, &'static str)> {
 }
 
 // Deliberately narrow grammar: SELECT literal or simple column projection
-// from one unqualified table, optionally LIMIT n. No expressions or calls.
+// from one unqualified table, optionally LIMIT n, or a standalone numeric SLEEP call.
 // Views may still have side effects; this is advisory, not a read-only guarantee.
 fn simple_select(t: &[String]) -> bool {
     fn name(s: &str) -> bool {
@@ -133,6 +133,11 @@ fn simple_select(t: &[String]) -> bool {
     fn number(s: &str) -> bool { !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit()) }
     if t.first().map(String::as_str) != Some("SELECT") { return false; }
     if t.len() == 2 && number(&t[1]) { return true; }
+    // SLEEP is a native MySQL/MariaDB delay function. Accept only the
+    // standalone numeric-literal form, never arbitrary expressions or clauses.
+    if t.len() == 5 && t[1] == "SLEEP" && t[2] == "(" && number(&t[3]) && t[4] == ")" { return true; }
+    if t.len() == 7 && t[1] == "SLEEP" && t[2] == "(" && number(&t[3]) && t[4] == "." && number(&t[5]) && t[6] == ")" { return true; }
+
     let Some(from) = t.iter().position(|v| v == "FROM") else { return false; };
     if from < 2 || from + 1 >= t.len() || !name(&t[from+1]) { return false; }
     let projection = &t[1..from];
@@ -197,6 +202,20 @@ mod tests {
     #[test] fn outer_where() { for sql in ["UPDATE t SET x=1 WHERE id=2", "DELETE FROM t WHERE id IN (SELECT id FROM s WHERE x=1)"] { assert_eq!(analyze(sql).risk, RiskLevel::High); } }
     #[test] fn mixed_modification() { assert_eq!(analyze("SHOW TABLES; DELETE FROM t").risk, RiskLevel::Critical); }
     #[test] fn simple_reads() { for sql in ["SELECT 1", "SELECT * FROM tbl_user", "SELECT id,email FROM tbl_user LIMIT 10"] { let a=analyze(sql); assert_eq!(a.risk,RiskLevel::Low); assert!(!a.requires_confirmation); } }
+    #[test] fn standalone_sleep() {
+        for sql in ["SELECT SLEEP(30);", "select sleep(0.5)", "SELECT SLEEP(0)"] {
+            let a = analyze(sql);
+            assert_eq!(a.risk, RiskLevel::Low, "{}", sql);
+            assert!(!a.requires_confirmation);
+        }
+    }
+    #[test] fn sleep_does_not_bypass_guardian() {
+        for sql in ["SELECT SLEEP(custom_function())", "SELECT db.SLEEP(30)", "SELECT SLEEP(30), custom_function()", "SELECT SLEEP(30) INTO @x", "SELECT SLEEP(30) /*! INTO OUTFILE 'x' */", "SELECT SLEEP(30); DROP TABLE t", "SELECT SLEEP(30) INTO OUTFILE 'x'"] {
+            let a = analyze(sql);
+            assert_ne!(a.risk, RiskLevel::Low, "{}", sql);
+            assert!(a.requires_confirmation);
+        }
+    }
     #[test] fn uncertain_reads() { for sql in ["SELECT f() FROM t", "SELECT * FROM t FOR UPDATE", "SELECT @x:=1", "SELECT * FROM t; SELECT 1", "SELECT * FROM t WHERE id=1", "SELECT * FROM t INTO OUTFILE 'x'", "SELECT * FROM t /*! LIMIT 1 */"] { assert!(analyze(sql).requires_confirmation, "{}",sql); } }
     #[test] fn empty_rejected() { assert!(guardian_analyze(AnalysisInput { sql: " ".into() }).is_err()); }
 }

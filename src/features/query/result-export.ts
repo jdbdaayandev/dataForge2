@@ -28,3 +28,36 @@ export async function saveResult(format: ExportFormat, name: string, data: Retur
     if(blob.size>32*1024*1024)throw Error('Use Export Data for results above 32 MiB');
     return invoke<string>('workspace_save_result',{format,name,bytes:Array.from(new Uint8Array(await blob.arrayBuffer()))});
 }
+
+/** Stream the selected rows without building a second full result array. */
+export async function streamResult(format: 'csv'|'json', name: string, result: QueryResult, rows: QueryCell[][], indices: number[], headers: boolean, delimiter: string, safe: boolean, progress: (n:number)=>void, signal: AbortSignal) {
+    const call = (action:string,id:string,chunk?:string) => invoke<string>('workspace_stream_result',{action,id,format,name,chunk});
+    const check = () => { if(signal.aborted) throw new Error('Export cancelled'); };
+    check();
+    const id = await call('begin','');
+    const columns = indices.map(i=>result.columns[i].name);
+    let buffer = '';
+    async function flush() { check(); if(buffer) { await call('append',id,buffer); buffer=''; } }
+    async function push(text:string) {
+        // Bound UTF-8 payload even for unusually large cells; preserve surrogate pairs.
+        for(let offset=0;offset<text.length;) {
+            let end=Math.min(offset+262144,text.length);
+            if(end<text.length && /[\uD800-\uDBFF]/.test(text[end-1])) end--;
+            buffer+=text.slice(offset,end); offset=end;
+            if(buffer.length>=262144) await flush();
+        }
+    }
+    const csvLine=(values:(string|null)[])=>makeCsv({columns:[],rows:[values]},false,delimiter,safe).slice(1);
+    try {
+        await push(format==='csv'?'\uFEFF'+(headers?csvLine(columns):''):'{"columns":'+JSON.stringify(columns)+',"rows":[');
+        for(let i=0;i<rows.length;i++) {
+            check();
+            const values=indices.map(j=>exportValue(rows[i][j]));
+            await push(format==='csv'?((i||headers?'\r\n':'')+csvLine(values)):((i?',':'')+JSON.stringify(values)));
+            if((i+1)%1024===0) { await flush(); progress(i+1); await new Promise<void>(r=>setTimeout(r,0)); }
+        }
+        if(format==='json') await push(']}');
+        await flush(); check();
+        const path=await call('finish',id); progress(rows.length); return path;
+    } catch(e) { await call('abort',id).catch(()=>{}); throw e; }
+}

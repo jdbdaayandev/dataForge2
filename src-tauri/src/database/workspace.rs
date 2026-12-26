@@ -12,3 +12,44 @@ fn string(p:PathBuf)->Result<String,String>{p.into_os_string().into_string().map
 #[tauri::command] pub async fn workspace_choose(app:AppHandle)->Result<Option<String>,String>{let mut d=rfd::AsyncFileDialog::new();if let Ok(p)=root(&app){d=d.set_directory(p);}d.pick_folder().await.map(|p|string(p.path().to_owned())).transpose()}
 #[tauri::command] pub async fn workspace_set(app:AppHandle,path:Option<String>)->Result<String,String>{let p=match path{Some(s)=>PathBuf::from(s),None=>app.path().document_dir().map_err(err)?.join("Hexora")};prepare(&p)?;let c=config(&app)?;fs::create_dir_all(c.parent().ok_or("Invalid config path")?).map_err(err)?;let s=string(p)?;fs::write(c,&s).map_err(err)?;Ok(s)}
 #[tauri::command] pub async fn workspace_save_result(app:AppHandle,format:String,name:String,bytes:Vec<u8>)->Result<String,String>{let kind=match format.as_str(){"csv"=>"Exports/CSV","xlsx"=>"Exports/Excel","json"=>"Exports/JSON",_=>return Err("Invalid export format".into())};if bytes.len()>32*1024*1024{return Err("Use Export Data for results above 32 MiB".into())}let safe:String=name.chars().take(100).map(|c|if c.is_ascii_alphanumeric()||c=='-'||c=='_'{c}else{'_'}).collect();let stamp=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(err)?.as_millis();let p=folder(&root(&app)?,kind)?.join(format!("result-{}-{}.{}",safe,stamp,format));let mut f=fs::OpenOptions::new().write(true).create_new(true).open(&p).map_err(err)?;if let Err(e)=f.write_all(&bytes).and_then(|_|f.sync_all()){drop(f);let _=fs::remove_file(&p);return Err(err(e))}string(p)}
+
+// Only backend-created paths are accepted. Partial files are removed on abort.
+struct ResultExport { file: Option<fs::File>, partial: PathBuf, destination: PathBuf }
+impl Drop for ResultExport { fn drop(&mut self) { self.file.take(); let _ = fs::remove_file(&self.partial); } }
+static RESULT_EXPORTS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, ResultExport>>> = std::sync::OnceLock::new();
+#[tauri::command]
+pub async fn workspace_stream_result(app: AppHandle, action: String, id: String, format: Option<String>, name: Option<String>, chunk: Option<String>) -> Result<String,String> {
+    let mut jobs = RESULT_EXPORTS.get_or_init(Default::default).lock().map_err(err)?;
+    match action.as_str() {
+        "begin" => {
+            if jobs.len() >= 4 { return Err("Too many active exports".into()); }
+            let format = format.as_deref().unwrap_or("");
+            let kind = match format { "csv" => "Exports/CSV", "json" => "Exports/JSON", _ => return Err("Unsupported streaming format".into()) };
+            static SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+            let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(err)?.as_nanos();
+            let token = format!("{}-{}-{}",std::process::id(),stamp,SEQUENCE.fetch_add(1,std::sync::atomic::Ordering::Relaxed));
+            let safe: String = name.unwrap_or_default().chars().take(100).map(|c| if c.is_ascii_alphanumeric() || c=='-' || c=='_' { c } else { '_' }).collect();
+            let destination = folder(&root(&app)?,kind)?.join(format!("result-{}-{}.{}",safe,token,format));
+            let partial = destination.with_extension("partial");
+            let file = fs::OpenOptions::new().write(true).create_new(true).open(&partial).map_err(err)?;
+            jobs.insert(token.clone(), ResultExport { file: Some(file), partial, destination });
+            Ok(token)
+        }
+        "append" => {
+            let data = chunk.ok_or("Missing export chunk")?;
+            if data.len() > 8*1024*1024 { return Err("Export chunk exceeds 8 MiB".into()); }
+            let job = jobs.get_mut(&id).ok_or("Unknown export")?;
+            job.file.as_mut().ok_or("Export closed")?.write_all(data.as_bytes()).map_err(err)?;
+            Ok(String::new())
+        }
+        "finish" => {
+            let mut job = jobs.remove(&id).ok_or("Unknown export")?;
+            let file = job.file.take().ok_or("Export closed")?;
+            file.sync_all().map_err(err)?; drop(file);
+            fs::rename(&job.partial,&job.destination).map_err(err)?;
+            string(job.destination.clone())
+        }
+        "abort" => { jobs.remove(&id); Ok(String::new()) }
+        _ => Err("Unknown export action".into())
+    }
+}
