@@ -8,6 +8,8 @@ import { cancelQuery, type QueryResult, type QueryCell } from '../query/query.se
 import { saveRows } from './mutation.service';
 import PendingChanges from './PendingChanges';
 import QueryResultGrid from '../query/QueryResultGrid';
+import ExportWizard from '../transfer/ExportWizard';
+import type { ExportFormat } from '../query/result-export';
 import type { TableMetadata } from './table-metadata';
 import { loadTableMetadata, loadTablePage } from './table-data.service';
 import { parseQueryError } from '../query/query-errors';
@@ -16,6 +18,7 @@ import './table-data.css';
 import { getTableDraft, putTableDraft, discardTableDraft, sameCell, savingTables, uncertainTables } from './table-drafts';
 
 export default function TableDataWorkspace({ tab, connected }: { tab: ObjectTab; connected: boolean }) {
+    const [directExport,setDirectExport]=useState<ExportFormat|null>(null);
     const [result, setResult] = useState<QueryResult | null>(()=>getTableDraft(tab.id)?.result ?? null);
     const [metadata, setMetadata] = useState<TableMetadata | null>(()=>getTableDraft(tab.id)?.metadata ?? null);
     const [view,setView]=useState<TableView>(()=>getTableDraft(tab.id)?.view ?? emptyView());
@@ -136,6 +139,7 @@ export default function TableDataWorkspace({ tab, connected }: { tab: ObjectTab;
         await load(result?.page??1,result?.limit??1000,true,true);
     }
     return <section className="df-table-data" aria-label={`Table data: ${tab.name}`}>
+        {directExport&&<ExportWizard connectionId={tab.connectionId} schema={tab.database} table={tab.name} initialFormat={directExport} onClose={()=>setDirectExport(null)}/>}
         <div className="df-table-data-toolbar">
             <Table2 size={14}/><strong>{tab.name}</strong>
             <Button size="compact" variant="outline" type="button" disabled={busy || saving || inserting || !!draft || !connected} onClick={() => void load(result?.page ?? 1, result?.limit ?? 1000, true, true)}><RefreshCw size={13}/>Refresh</Button>
@@ -154,6 +158,6 @@ export default function TableDataWorkspace({ tab, connected }: { tab: ObjectTab;
         {error && <div role="alert" className="df-table-data-message">{error}</div>}
         {busy && <div role="status" className="df-table-data-message">Loading table data…</div>}
         {showMetadata && metadata && <div className="df-table-metadata"><table><thead><tr><th>Column</th><th>Type</th><th>Nullable</th><th>Default (reported)</th><th>Extra</th></tr></thead><tbody>{metadata.columns.map(c => <tr key={c.name}><td>{metadata.primaryKey.includes(c.name) && <KeyRound size={11} aria-label="Primary key"/>} {c.name}</td><td>{c.dataType}</td><td>{c.nullable ? 'Yes' : 'No'}</td><td>{c.defaultValue === null ? 'NULL / unspecified' : c.defaultValue}</td><td>{c.extra || '—'}</td></tr>)}</tbody></table></div>}
-        {result ? <div className="df-result-grid-pane"><QueryResultGrid result={result} busy={busy || saving || inserting} paginationLocked={!!draft || inserting || saving} onDeleteRows={connected && metadata?.primaryKey.length ? stageDelete : undefined} onUndoDelete={undoDelete} isDeleted={row=>!!draft?.deleted?.has(result.rows.indexOf(row))} onEdit={connected && metadata?.primaryKey.length ? edit : undefined} isModified={(row,col)=>!!draft?.changed.has(`${result.rows.indexOf(row)}:${col}`)} onServerPage={(page, limit, count) => void load(page, limit, count && page === result.page && limit === result.limit)}/></div> : !busy && !error && <div className="df-table-data-message">No data loaded. Click Refresh to retry.</div>}
+        {result ? <div className="df-result-grid-pane"><QueryResultGrid result={result} onDirectExport={connected&&tab.objectKind==='Tables'&&!draft ? setDirectExport : undefined} busy={busy || saving || inserting} paginationLocked={!!draft || inserting || saving} onDeleteRows={connected && metadata?.primaryKey.length ? stageDelete : undefined} onUndoDelete={undoDelete} isDeleted={row=>!!draft?.deleted?.has(result.rows.indexOf(row))} onEdit={connected && metadata?.primaryKey.length ? edit : undefined} isModified={(row,col)=>!!draft?.changed.has(`${result.rows.indexOf(row)}:${col}`)} onServerPage={(page, limit, count) => void load(page, limit, count && page === result.page && limit === result.limit)}/></div> : !busy && !error && <div className="df-table-data-message">No data loaded. Click Refresh to retry.</div>}
     </section>;
 }

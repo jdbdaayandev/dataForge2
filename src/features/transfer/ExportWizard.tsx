@@ -19,11 +19,11 @@ const formats: {value: TransferFormat; label: string; description: string}[] = [
     {value:'json',label:'JSON',description:'Structured records'},
     {value:'sql',label:'SQL',description:'SQL data statements'},
 ];
-export default function ExportWizard({connectionId, schema, table, onClose}: {
-    connectionId:string; schema:string; table:string; onClose:()=>void;
+export default function ExportWizard({connectionId, schema, table, onClose, initialFormat='csv'}: {
+    connectionId:string; schema:string; table:string; onClose:()=>void; initialFormat?:TransferFormat;
 }) {
     const [step,setStep]=useState(0);
-    const [format,setFormat]=useState<TransferFormat>('csv');
+    const [format,setFormat]=useState<TransferFormat>(initialFormat);
     const [tables,setTables]=useState<string[]>([]);
     const [selected,setSelected]=useState<string[]>([table]);
     const [columns,setColumns]=useState<Record<string,string[]>>({});
