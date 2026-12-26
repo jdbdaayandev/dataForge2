@@ -1,3 +1,6 @@
+import "./result-export-controls.css";
+import { Checkbox } from "../../components/ui/Checkbox";
+import { Radio } from "../../components/ui/Radio";
 import { useEffect, useRef, useState } from 'react';
 import { Download, X, CheckCircle2, Loader2 } from 'lucide-react';
 import type { QueryCell, QueryResult } from './query.service';
@@ -41,12 +44,12 @@ export default function ResultExportDialog({result,pageRows,filtered,visible,onC
             <header><strong>Export query results</strong><button type="button" disabled={busy} onClick={onClose} aria-label="Close"><X size={15}/></button></header>
             {busy?<div role="status" style={{padding:24,textAlign:"center"}}><Loader2 size={28}/><h3>Preparing export…</h3><progress aria-label="Preparing export" max={Math.max(1,rows.length)} value={written}/><p>{`${written.toLocaleString()} / ${rows.length.toLocaleString()} records written.`}</p></div>:completed?<div role="status" style={{padding:24,textAlign:"center"}}><CheckCircle2 size={32} style={{color:"#22c55e"}}/><h3>Export saved successfully</h3><progress max={100} value={100} aria-label="Preparation complete"/><p>{rows.length.toLocaleString()} records · {indices.length} columns · {format.toUpperCase()}</p><p>Saved in your Hexora workspace Exports folder.</p></div>:<fieldset disabled={busy}>
                 <label>Format</label><div className="df-export-formats">{(['csv','xlsx','json'] as const).map(f=><button key={f} type="button" aria-pressed={format===f} onClick={()=>setFormat(f)}>{f==='xlsx'?'Excel':f.toUpperCase()}</button>)}</div>
-                <label>Rows</label>{(['page','filtered','loaded'] as const).map(s=><label key={s} className="df-export-check"><input type="radio" name="export-scope" checked={scope===s} onChange={()=>setScope(s)}/>{s==='page'?'Current displayed page':s==='filtered'?'All filtered loaded rows':'All loaded rows'} ({(s==='page'?pageRows:s==='filtered'?filtered:result.rows).length.toLocaleString()})</label>)}
-                {onDirectExport&&<label className="df-export-check"><input type="radio" name="export-scope" checked={scope==='database'} onChange={()=>setScope('database')}/>All records from database</label>}
+                <label>Rows</label>{(['page','filtered','loaded'] as const).map(s=><Radio key={s} name="export-scope" checked={scope===s} onChange={()=>setScope(s)}>{s==='page'?'Current displayed page':s==='filtered'?'All filtered loaded rows':'All loaded rows'} ({(s==='page'?pageRows:s==='filtered'?filtered:result.rows).length.toLocaleString()})</Radio>)}
+                {onDirectExport&&<Radio name="export-scope" checked={scope==='database'} onChange={()=>setScope('database')}>All records from database</Radio>}
                 {scope==='database'?<p>Export the entire saved table directly from the database. Configure columns and destination in the export wizard. Grid filters and unsaved edits are not included.</p>:<>
-                <label className="df-export-check"><input type="checkbox" checked={allColumns} onChange={e=>setAllColumns(e.target.checked)}/> Include hidden columns</label>
-                {format!=='json'&&<label className="df-export-check"><input type="checkbox" checked={headers} onChange={e=>setHeaders(e.target.checked)}/> Include column headers</label>}
-                {format==='csv'&&<><label>Delimiter</label><div className="df-export-formats">{[[',','Comma'],[';','Semicolon'],['\t','Tab']].map(([v,l])=><button key={v} type="button" aria-pressed={delimiter===v} onClick={()=>setDelimiter(v)}>{l}</button>)}</div><label className="df-export-check"><input type="checkbox" checked={safe} onChange={e=>setSafe(e.target.checked)}/> Protect against spreadsheet formulas</label></>}
+                <Checkbox checked={allColumns} onChange={e=>setAllColumns(e.target.checked)} label="Include hidden columns"/>
+                {format!=='json'&&<Checkbox checked={headers} onChange={e=>setHeaders(e.target.checked)} label="Include column headers"/>}
+                {format==='csv'&&<><label>Delimiter</label><div className="df-export-formats">{[[',','Comma'],[';','Semicolon'],['\t','Tab']].map(([v,l])=><button key={v} type="button" aria-pressed={delimiter===v} onClick={()=>setDelimiter(v)}>{l}</button>)}</div><Checkbox checked={safe} onChange={e=>setSafe(e.target.checked)} label="Protect against spreadsheet formulas"/></>}
                 <label htmlFor="df-export-name">File name (without extension)</label><input id="df-export-name" value={name} onChange={e=>setName(e.target.value)}/>
                 <p>{rows.length.toLocaleString()} rows · {indices.length} columns. {result.page?'Only the fetched server page is available. ':''}{result.truncated?'Backend result is truncated. ':''}{format==='json'?'JSON preserves NULL and duplicate column names.':''}</p>
             </>}</fieldset>}

@@ -1,0 +1,4 @@
+.palette-dialog { width: min(560px, calc(100vw - 32px)); margin: min(12vh, 90px) auto auto; }
+.hex-command-caption { padding: 9px 16px 2px; font-size: 11px; color: var(--app-muted); }
+.command-results { max-height: min(360px, 55vh); }
+.hex-command-recent { font-size: 10px; opacity: .75; margin-left: 8px; }

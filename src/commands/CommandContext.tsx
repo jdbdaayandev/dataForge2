@@ -22,6 +22,10 @@ export function CommandProvider({handlers, modalOpen, children}: {handlers: Comm
     finally { lock.current = null; setBusy(null); }
   };
   useEffect(() => {
+    const paletteKey = (event: KeyboardEvent) => {
+      if (modalOpen || event.repeat || event.isComposing || lock.current || document.querySelector('dialog[open], [aria-modal="true"]')) return;
+      if (matchesShortcut(event, 'Ctrl+Shift+P') && handlers['command.palette']) { event.preventDefault(); event.stopPropagation(); void execute('command.palette'); }
+    };
     const keydown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat || event.isComposing || modalOpen) return;
       const target = event.target;
@@ -30,8 +34,9 @@ export function CommandProvider({handlers, modalOpen, children}: {handlers: Comm
       if (editing && command && !['query.new', 'tab.close', 'tab.closeAll', 'tab.next', 'tab.previous', 'tab.home'].includes(command.id)) return;
       if (command && handlers[command.id] && !lock.current) { event.preventDefault(); void execute(command.id); }
     };
+    window.addEventListener('keydown', paletteKey, true);
     window.addEventListener('keydown', keydown);
-    return () => window.removeEventListener('keydown', keydown);
+    return () => { window.removeEventListener('keydown', paletteKey, true); window.removeEventListener('keydown', keydown); };
   });
   return <Context.Provider value={{enabled, execute, busy, error, clearError: () => setError('')}}>{children}</Context.Provider>;
 }

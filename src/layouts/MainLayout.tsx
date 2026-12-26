@@ -65,8 +65,9 @@ export default function MainLayout() {
     ...(isDesktop ? {'window.minimize': desktop.minimize, 'window.maximize': desktop.toggleMaximize, 'window.exit': desktop.close} : {}),
   };
   return <CommandProvider handlers={handlers} modalOpen={dialog !== null || editor !== null || remove !== null || session.prompt !== null}><div className={`app-shell flex h-full flex-col overflow-hidden bg-background text-foreground ${preferences.density === "comfortable" ? "df-comfortable" : ""}`} style={{fontSize:preferences.fontSize}}>
-    <TitleBar/>
+    <TitleBar modalOpen={dialog !== null || editor !== null || remove !== null || session.prompt !== null}>
     <MenuBar connectionNames={Object.fromEntries(items.map(item=>[item.id,item.name]))} theme={theme} setTheme={setTheme} sidebarVisible={sidebarVisible}/>
+    </TitleBar>
     {preferences.toolbar && <Toolbar sidebarVisible={sidebarVisible}/>}
     <WorkspaceLayout preferences={preferences} selectedConnectionId={selectedConnectionId} onSelectConnection={setSelectedConnectionId} tabs={tabs} active={active} onActivate={setActive} onCloseTab={closeTab} onCloseMany={closeMany} onNewTab={newTab} onOpenObject={workspace.openObject} onCloseDatabase={workspace.closeDatabaseObjects} onNewContextQuery={workspace.newQuery} onSql={workspace.updateSql} onDatabase={workspace.updateDatabase} onQueryConnection={workspace.updateConnection} onReorder={workspace.reorderTab} sidebarVisible={sidebarVisible} items={items} onNew={()=>setEditor("new")} sessions={session.sessions} onConnect={item=>void session.connect(item)} onDisconnect={item=>void session.disconnect(item.id).catch(e=>session.setError(String(e)))} onEdit={item=>{void session.disconnect(item.id).then(()=>setEditor(item)).catch(e=>session.setError(String(e)));}} onRemove={setRemove}/>
     {editor && <ConnectionDialog initial={editor === "new" ? undefined : editor} onClose={()=>setEditor(null)} onSave={item=>{persist(items.some(x=>x.id===item.id)?items.map(x=>x.id===item.id?item:x):[...items,item]);setEditor(null);}}/>}

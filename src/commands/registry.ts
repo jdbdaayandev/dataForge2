@@ -22,7 +22,7 @@ export const commandDefinitions = [
   { id: 'window.minimize', label: 'Minimize' },
   { id: 'window.maximize', label: 'Maximize / Restore' },
   { id: 'window.exit', label: 'Exit' },
-  { id: 'command.palette', label: 'Command Palette', shortcut: 'Ctrl+K' },
+  { id: 'command.palette', label: 'Command Palette', shortcut: 'Ctrl+Shift+P' },
 ] as const satisfies readonly {id: string; label: string; shortcut?: string}[];
 export type CommandId = typeof commandDefinitions[number]['id'];
 export type CommandDefinition = {id: CommandId; label: string; shortcut?: string};

@@ -1,0 +1,11 @@
+/* Shared Checkbox/Radio components, styled to match connection form controls. */
+.df-export-dialog input:is([type=checkbox],[type=radio]) { appearance:none; display:inline-grid; place-content:center; width:16px; height:16px; margin:0; flex:none; border:1px solid var(--app-border); background:var(--app-background); cursor:pointer; }
+.df-export-dialog input[type=checkbox] { border-radius:4px; }
+.df-export-dialog input[type=radio] { border-radius:50%; }
+.df-export-dialog input:is([type=checkbox],[type=radio]):hover { border-color:var(--app-primary); }
+.df-export-dialog input:is([type=checkbox],[type=radio]):focus-visible { outline:2px solid var(--app-primary); outline-offset:2px; }
+.df-export-dialog input[type=checkbox]:checked { background:var(--app-primary); border-color:var(--app-primary); }
+.df-export-dialog input[type=checkbox]:checked::before { content:""; width:8px; height:5px; border-left:2px solid var(--app-background); border-bottom:2px solid var(--app-background); transform:translateY(-1px) rotate(-45deg); }
+.df-export-dialog input[type=radio]:checked { border-color:var(--app-primary); }
+.df-export-dialog input[type=radio]:checked::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--app-primary); }
+.df-export-dialog input:is([type=checkbox],[type=radio]):disabled { opacity:.5; cursor:not-allowed; }
