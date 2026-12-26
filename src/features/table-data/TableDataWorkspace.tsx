@@ -2,7 +2,7 @@ import { confirmAction } from '../../components/ui/action-dialog';
 import { Button, Input } from '../../components/ui';
 import TableFilterPanel from './TableFilterPanel';
 import { emptyView, type TableView } from './table-filter';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw, Table2, Square, KeyRound, Columns3 } from 'lucide-react';
 import type { ObjectTab } from '../workspace/useWorkspace';
 import { cancelQuery, type QueryResult, type QueryCell } from '../query/query.service';
@@ -143,6 +143,8 @@ export default function TableDataWorkspace({ tab, connected, onDataChanged, onIn
         } finally {savingTables.delete(tab.id);setSaving(false);}
         await load(result?.page??1,result?.limit??1000,true,true);
     }
+    const emptyResult = useMemo<QueryResult>(() => ({ columns: metadata?.columns.map(c => ({name:c.name,dataType:c.dataType})) ?? [], rows: [], affectedRows: "0", lastInsertId: "0", elapsedMs: 0, truncated: false, page: 1, limit: 1000, total: null, hasNext: true }), [metadata]);
+    const gridResult = result ?? emptyResult;
     return <section className="df-table-data" aria-label={`Table data: ${tab.name}`}>
         {directExport&&<ExportWizard connectionId={tab.connectionId} schema={tab.database} table={tab.name} initialFormat={directExport} onClose={()=>setDirectExport(null)}/>}
         <div className="df-table-data-toolbar">
@@ -161,8 +163,7 @@ export default function TableDataWorkspace({ tab, connected, onDataChanged, onIn
         {notice && <div role="status" className="df-table-data-message">{notice}</div>}
         {saving && <div role="status" className="df-table-data-message">Saving transaction…</div>}
         {error && <div role="alert" className="df-table-data-message">{error}</div>}
-        {busy && <div role="status" className="df-table-data-message">Loading table data…</div>}
         {showMetadata && metadata && <div className="df-table-metadata"><table><thead><tr><th>Column</th><th>Type</th><th>Nullable</th><th>Default (reported)</th><th>Extra</th></tr></thead><tbody>{metadata.columns.map(c => <tr key={c.name}><td>{metadata.primaryKey.includes(c.name) && <KeyRound size={11} aria-label="Primary key"/>} {c.name}</td><td>{c.dataType}</td><td>{c.nullable ? 'Yes' : 'No'}</td><td>{c.defaultValue === null ? 'NULL / unspecified' : c.defaultValue}</td><td>{c.extra || '—'}</td></tr>)}</tbody></table></div>}
-        {result ? <div className="df-result-grid-pane"><QueryResultGrid result={result} onDirectExport={connected&&tab.objectKind==='Tables'&&!draft ? setDirectExport : undefined} busy={busy || saving || inserting} paginationLocked={!!draft || inserting || saving} onDeleteRows={connected && metadata?.primaryKey.length ? stageDelete : undefined} onUndoDelete={undoDelete} isDeleted={row=>!!draft?.deleted?.has(result.rows.indexOf(row))} onEdit={connected && metadata?.primaryKey.length ? edit : undefined} isModified={(row,col)=>!!draft?.changed.has(`${result.rows.indexOf(row)}:${col}`)} onServerPage={(page, limit, count) => void load(page, limit, count && page === result.page && limit === result.limit)}/></div> : !busy && !error && <div className="df-table-data-message">No data loaded. Click Refresh to retry.</div>}
+        <div className="df-result-grid-pane"><QueryResultGrid result={gridResult} loadingData={busy} awaitingData={!result} onDirectExport={connected&&tab.objectKind==='Tables'&&!draft ? setDirectExport : undefined} busy={busy || saving || inserting || !result} paginationLocked={!!draft || inserting || saving} onDeleteRows={connected && result && metadata?.primaryKey.length ? stageDelete : undefined} onUndoDelete={undoDelete} isDeleted={row=>!!draft?.deleted?.has(gridResult.rows.indexOf(row))} onEdit={connected && result && metadata?.primaryKey.length ? edit : undefined} isModified={(row,col)=>!!draft?.changed.has(`${gridResult.rows.indexOf(row)}:${col}`)} onServerPage={(page, limit, count) => void load(page, limit, count && page === gridResult.page && limit === gridResult.limit)}/></div>
     </section>;
 }
