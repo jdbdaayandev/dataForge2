@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Button, Input } from '../../components/ui';
+import CreateAccount from './CreateAccount';
+import './create-account.css';
 import { executeQuery } from '../query/query.service';
 
 type Account = { user: string; host: string };
 export default function UserManagement({connectionId}:{connectionId:string}) {
+ const [creating,setCreating]=useState(false);
  const [accounts,setAccounts]=useState<Account[]>([]);
  const [search,setSearch]=useState('');
  const [revision,setRevision]=useState(0);
@@ -24,12 +27,13 @@ export default function UserManagement({connectionId}:{connectionId:string}) {
  const needle=search.trim().toLowerCase();
  const visible=accounts.filter(a=>`${a.user}@${a.host}`.toLowerCase().includes(needle));
  return <section className="hex-admin-users" aria-busy={loading}>
-  <div className="hex-admin-user-toolbar"><Input aria-label="Search accounts" placeholder="Search user or host" value={search} onChange={e=>setSearch(e.target.value)}/><Button disabled={loading} onClick={()=>setRevision(v=>v+1)}>Refresh accounts</Button></div>
+  <div className="hex-admin-user-toolbar"><Input aria-label="Search accounts" placeholder="Search user or host" value={search} onChange={e=>setSearch(e.target.value)}/><Button variant="primary" disabled={loading} onClick={()=>setCreating(true)}>Create user</Button><Button disabled={loading} onClick={()=>setRevision(v=>v+1)}>Refresh accounts</Button></div>
   {loading?<p role="status">Loading accounts…</p>:error?<p role="alert">Unable to read accounts. Check the connection and permission to read mysql.user, then retry.</p>:<>
    <p role="status">{visible.length} of {accounts.length} loaded accounts{truncated?' (server result limited)':''}</p>
    <div className="hex-admin-account-table"><table><thead><tr><th scope="col">User</th><th scope="col">Host</th></tr></thead><tbody>{visible.map(a=><tr key={JSON.stringify([a.user,a.host])}><td>{a.user||'(anonymous)'}</td><td>{a.host}</td></tr>)}</tbody></table></div>
    {!visible.length&&<p>{accounts.length?'No matching accounts.':'No accounts returned.'}</p>}
   </>}
-  <p>Read-only account inventory. Passwords and authentication hashes are not requested. Account changes require a dedicated secure backend.</p>
+  <p>Passwords and authentication hashes are not requested by the account inventory.</p>
+  {creating&&<CreateAccount connectionId={connectionId} onClose={()=>setCreating(false)} onCreated={()=>{setCreating(false);setRevision(v=>v+1);}}/>}
  </section>;
 }

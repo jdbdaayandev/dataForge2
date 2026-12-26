@@ -1,0 +1,4 @@
+.hex-create-account { display:grid; gap:12px; }
+.hex-create-account label { display:grid; gap:5px; }
+.hex-create-account label:has(input[type=checkbox]) { display:flex; align-items:center; }
+.hex-create-account p { margin:0; font-size:12px; }

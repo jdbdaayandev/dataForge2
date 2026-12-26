@@ -1,3 +1,4 @@
+use sqlx::ConnectOptions;
 use sqlx::{mysql::{MySqlConnectOptions, MySqlSslMode}, Connection, MySqlConnection};
 use std::time::{Duration, Instant};
 use super::models::{MysqlConnectionInput, MysqlServerInfo};
@@ -49,5 +50,5 @@ pub(super) fn connection_options(input: &MysqlConnectionInput) -> Result<MySqlCo
     if !input.password.is_empty() {
         options = options.password(&input.password);
     }
-    Ok(options)
+    Ok(options.disable_statement_logging())
 }
