@@ -1,3 +1,4 @@
+import { EmptyState, Feedback } from '../../components/ui/Feedback';
 import { Button } from '../../components/ui';
 import { memo, useEffect, useId, useState } from 'react';
 import { Maximize2, Minimize2 } from 'lucide-react';
@@ -32,10 +33,10 @@ export default function QueryResultPanel({ state, maximized, onToggleMaximize, o
         {state.status === 'running' && <QueryProgressStatus startedAt={state.startedAt} progress={preview} cancelling={state.cancelling} notice={state.cancelNotice}/>}
         <div className="df-result-body" id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tabs.indexOf(active)}`}>
             <div className="df-result-grid-pane" hidden={active !== 'Result'}>
-                {result?.columns.length ? <StableQueryResultGrid result={result} directInput={state.status==='success' && state.input && eligibleDirect(state.input.sql) ? state.input : undefined} onServerPage={onPage} busy={pageDisabled || state.status === 'running'}/> : <div className="df-grid-empty">{state.status === 'running' ? 'Waiting for results…' : 'No tabular result available.'}</div>}
+                {result?.columns.length ? <StableQueryResultGrid result={result} directInput={state.status==='success' && state.input && eligibleDirect(state.input.sql) ? state.input : undefined} onServerPage={onPage} busy={pageDisabled || state.status === 'running'}/> : <EmptyState loading={state.status === 'running'} title={state.status === 'running' ? 'Waiting for results…' : 'No tabular result available.'}/>}
             </div>
             {active === 'Messages' && <div className="df-result-details">
-                <div role={state.status === 'error' ? 'alert' : 'status'} className={state.status === 'error' ? 'df-message-error' : ''}>{message}</div>
+                <Feedback tone={state.status === 'error' ? 'error' : state.status === 'running' ? 'info' : 'success'}>{message}</Feedback>
                 {state.status === 'error' && state.diagnostic && <><dl><dt>Error code</dt><dd>{state.diagnostic.number ?? '—'}</dd><dt>SQLSTATE</dt><dd>{state.diagnostic.sqlState ?? '—'}</dd><dt>Statement line</dt><dd>{state.diagnostic.line ?? '—'}</dd></dl>{state.diagnostic.hint && <p>{state.diagnostic.hint}</p>}<Button size="compact" variant="outline" type="button" onClick={() => { void navigator.clipboard.writeText([state.diagnostic?.number, state.diagnostic?.sqlState, message].filter(v=>v!==undefined).join(' · ')).catch(()=>{}); }}>Copy error details</Button></>}
                 {result?.truncated && <p>Result truncated by backend limits. Additional rows may exist.</p>}
                 {result && <p>Affected rows: {result.affectedRows} · Last insert ID: {result.lastInsertId}</p>}
