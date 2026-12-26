@@ -1,0 +1,4 @@
+ .hex-status-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:6px;padding:8px 12px;border-bottom:1px solid var(--app-border)}
+.hex-status-summary>div{display:flex;flex-direction:column;gap:4px;padding:6px 8px;border:1px solid var(--app-border);border-radius:4px;min-width:0}
+.hex-status-summary small{font-size:11px;color:var(--app-muted)}
+.hex-status-summary strong{font-size:13px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
