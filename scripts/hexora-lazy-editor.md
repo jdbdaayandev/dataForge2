@@ -1,0 +1,3 @@
+# Lazy editor verification
+
+Run npm run typecheck, node scripts/hexora-regression.cjs, npm run tauri build. Launch the release executable with Home active and no query tabs restored. Compare release-idle profiling with the previous baseline under the same conditions. Open a query, verify completion, themes, markers, multiple SELECTs, Guardian and optional recovery. Switch tabs while a query runs and verify results persist. Open table DDL, schema preview, and procedure definition. Verify the first loading fallback and subsequent opens. Lazy modules remain cached after first use; this change does not unload Monaco. Existing connection-change confirmation is unchanged.
