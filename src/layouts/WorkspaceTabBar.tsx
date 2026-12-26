@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Home, FileCode, X, Plus, XCircle, PanelTopClose, Table2, Eye, Code2, FunctionSquare, Zap, CalendarClock } from "lucide-react";
+import { Home, FileCode, X, Plus, XCircle, PanelTopClose, Table2, Eye, Code2, FunctionSquare, Zap, CalendarClock, Server } from "lucide-react";
 import type { WorkspaceTab } from "../features/workspace/useWorkspace";
 import type { Connection } from "../features/explorer/connectionStore";
 
-type Props = { tabs: WorkspaceTab[]; active: string; items: Connection[]; onActivate: (id: string) => void; onClose: (id: string) => void; onCloseMany: (keep: string | null) => void; onReorder: (source:string,target:string,after:boolean)=>void; onNew: () => void };
-export default function WorkspaceTabBar({tabs, active, items, onActivate, onClose, onCloseMany, onNew, onReorder}: Props) {
+type Props = { adminConnection?:Connection; onAdminActivate?:()=>void; onAdminClose?:()=>void; tabs: WorkspaceTab[]; active: string; items: Connection[]; onActivate: (id: string) => void; onClose: (id: string) => void; onCloseMany: (keep: string | null) => void; onReorder: (source:string,target:string,after:boolean)=>void; onNew: () => void };
+export default function WorkspaceTabBar({adminConnection,onAdminActivate,onAdminClose,tabs, active, items, onActivate, onClose, onCloseMany, onNew, onReorder}: Props) {
   const [menu, setMenu] = useState<{id:string;x:number;y:number}|null>(null);
   const gesture = useRef<{id:string;pointer:number;x:number;y:number;moved:boolean}|null>(null);
   const suppressClick = useRef(false);
@@ -25,7 +25,7 @@ export default function WorkspaceTabBar({tabs, active, items, onActivate, onClos
   const trigger = useRef<HTMLElement|null>(null);
   useEffect(() => {
     strip.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({block:'nearest',inline:'nearest'});
-  }, [active, tabs.length]);
+  }, [active, tabs.length, adminConnection]);
   useEffect(() => {
     if (!menu) return;
     menuRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
@@ -48,6 +48,7 @@ export default function WorkspaceTabBar({tabs, active, items, onActivate, onClos
         <button type="button" role="tab" className="df-tab" onPointerDown={e=>{if(e.button!==0)return;suppressClick.current=false;gesture.current={id:t.id,pointer:e.pointerId,x:e.clientX,y:e.clientY,moved:false};e.currentTarget.setPointerCapture(e.pointerId);}} onPointerMove={e=>{const g=gesture.current;if(!g||g.pointer!==e.pointerId)return;if(!g.moved&&Math.hypot(e.clientX-g.x,e.clientY-g.y)<5)return;g.moved=true;suppressClick.current=true;setDragging(g.id);setMenu(null);setDrop(findDrop(e.clientX,e.clientY,g.id));}} onPointerUp={e=>{const g=gesture.current;if(!g||g.pointer!==e.pointerId)return;const target=g.moved?findDrop(e.clientX,e.clientY,g.id):null;if(target)onReorder(g.id,target.id,target.after);clearDrag();}} onPointerCancel={clearDrag} onLostPointerCapture={clearDrag} aria-selected={active===t.id} title={`${t.title} — ${items.find(i=>i.id===t.connectionId)?.name ?? 'No available connection'}${t.database ? ' / '+t.database : ''}`} onClick={()=>{if(suppressClick.current){suppressClick.current=false;return;}onActivate(t.id);}} onKeyDown={e=>{if(e.altKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();const after=e.key==='ArrowRight';const target=tabs[tabs.findIndex(x=>x.id===t.id)+(after?1:-1)];if(target)onReorder(t.id,target.id,after);return;}if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){e.preventDefault();const r=e.currentTarget.getBoundingClientRect();show(t.id,r.left,r.bottom,e.currentTarget);}}}>{t.kind === "query" ? <FileCode size={14}/> : (()=>{const Icon={Tables:Table2,Views:Eye,Procedures:Code2,Functions:FunctionSquare,Triggers:Zap,Events:CalendarClock}[t.objectKind];return <Icon size={14}/>;})()}<span className="df-tab-title">{t.title}</span></button>
         <button type="button" className="df-tab-close" data-dirty={t.kind === "query" && !!t.sql.trim()} title={t.kind === "query" && t.sql.trim() ? `Close ${t.title} (unsaved SQL)` : `Close ${t.title}`} aria-label={t.kind === "query" && t.sql.trim() ? `Close ${t.title} (unsaved SQL)` : `Close ${t.title}`} onClick={()=>onClose(t.id)}><X size={12} className="df-tab-close-icon"/>{t.kind === "query" && !!t.sql.trim() && <span className="df-tab-dirty" aria-hidden="true"/>}</button>
       </div>)}
+      {adminConnection && <div className="df-tab-group" data-active={active==='__administration__'}><button type="button" role="tab" className="df-tab" aria-selected={active==='__administration__'} onClick={onAdminActivate}><Server size={14}/><span className="df-tab-title">Administration · {adminConnection.name}</span></button><button type="button" className="df-tab-close" aria-label="Close administration" onClick={onAdminClose}><X size={12}/></button></div>}
     </div>
     <button type="button" className="df-tab-close df-tab-new" title="New query" aria-label="New query" onClick={onNew}><Plus size={16}/></button>
     {menu && <div className="df-tab-menu" ref={menuRef} role="menu" style={{left:menu.x,top:menu.y}} onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();setMenu(null);trigger.current?.focus();}else if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();const buttons=Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));const i=buttons.indexOf(document.activeElement as HTMLButtonElement);buttons[e.key==='Home'?0:e.key==='End'?buttons.length-1:(i+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length]?.focus();}}}>

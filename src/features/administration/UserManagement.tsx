@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button, Input } from '../../components/ui';
+import { Plus, RefreshCw, UserRound } from 'lucide-react';
 import CreateAccount from './CreateAccount';
 import './create-account.css';
 import { executeQuery } from '../query/query.service';
@@ -27,13 +28,13 @@ export default function UserManagement({connectionId}:{connectionId:string}) {
  const needle=search.trim().toLowerCase();
  const visible=accounts.filter(a=>`${a.user}@${a.host}`.toLowerCase().includes(needle));
  return <section className="hex-admin-users" aria-busy={loading}>
-  <div className="hex-admin-user-toolbar"><Input aria-label="Search accounts" placeholder="Search user or host" value={search} onChange={e=>setSearch(e.target.value)}/><Button variant="primary" disabled={loading} onClick={()=>setCreating(true)}>Create user</Button><Button disabled={loading} onClick={()=>setRevision(v=>v+1)}>Refresh accounts</Button></div>
+  <div className="hex-admin-heading"><h2>User management</h2></div><div className="hex-admin-user-toolbar"><Button size="compact" variant="primary" disabled={loading} onClick={()=>setCreating(true)}><Plus size={14}/>New user</Button><Button size="compact" disabled={loading} onClick={()=>setRevision(v=>v+1)}><RefreshCw size={14}/>Refresh</Button><Input aria-label="Search accounts" placeholder="Search user or host" value={search} onChange={e=>setSearch(e.target.value)}/></div>
   {loading?<p role="status">Loading accounts…</p>:error?<p role="alert">Unable to read accounts. Check the connection and permission to read mysql.user, then retry.</p>:<>
-   <p role="status">{visible.length} of {accounts.length} loaded accounts{truncated?' (server result limited)':''}</p>
-   <div className="hex-admin-account-table"><table><thead><tr><th scope="col">User</th><th scope="col">Host</th></tr></thead><tbody>{visible.map(a=><tr key={JSON.stringify([a.user,a.host])}><td>{a.user||'(anonymous)'}</td><td>{a.host}</td></tr>)}</tbody></table></div>
+   
+   <div className="hex-admin-account-table"><table><thead><tr><th scope="col">User</th><th scope="col">Host</th></tr></thead><tbody>{visible.map(a=><tr key={JSON.stringify([a.user,a.host])}><td><span className="hex-admin-account-name"><UserRound size={14}/>{a.user||'(anonymous)'}</span></td><td>{a.host}</td></tr>)}</tbody></table></div>
    {!visible.length&&<p>{accounts.length?'No matching accounts.':'No accounts returned.'}</p>}
   </>}
-  <p>Passwords and authentication hashes are not requested by the account inventory.</p>
+  <footer className="hex-admin-footer" role="status">{loading?"Loading…":error?"Account inventory unavailable":`${visible.length} of ${accounts.length} accounts${truncated?" · Result limited":""}`}</footer>
   {creating&&<CreateAccount connectionId={connectionId} onClose={()=>setCreating(false)} onCreated={()=>{setCreating(false);setRevision(v=>v+1);}}/>}
  </section>;
 }

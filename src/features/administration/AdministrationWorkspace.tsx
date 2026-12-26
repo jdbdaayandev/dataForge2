@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Button, Dialog } from '../../components/ui';
+import { Button } from '../../components/ui';
 import { executeQuery } from '../query/query.service';
 import type { Connection } from '../explorer/connectionStore';
 import './administration.css';
+import { Server, Users, RefreshCw } from 'lucide-react';
 import UserManagement from './UserManagement';
 
 type Snapshot = { version: string; account: string; hostname: string; uptime: string; threads_connected: string; threads_running: string; max_connections: string };
 const empty: Snapshot = {version:'—',account:'—',hostname:'—',uptime:'—',threads_connected:'—',threads_running:'—',max_connections:'—'};
 const labels: Record<keyof Snapshot,string> = {version:'Server version',account:'Authenticated account',hostname:'Server hostname',uptime:'Uptime (seconds)',threads_connected:'Connected threads',threads_running:'Running threads',max_connections:'Maximum connections'};
-export default function AdministrationWorkspace({connection,onClose}:{connection:Connection;onClose:()=>void}) {
+export default function AdministrationWorkspace({connection}:{connection:Connection}) {
  const [section,setSection]=useState<'overview'|'users'>('overview');
  const [snapshot,setSnapshot]=useState<Snapshot>(empty);
  const [revision,setRevision]=useState(0);
@@ -31,11 +32,15 @@ export default function AdministrationWorkspace({connection,onClose}:{connection
   })();
   return ()=>{active=false;};
  },[connection.id,revision]);
- return <Dialog open onClose={onClose} title="Database Administration" size="wide" footer={<><Button disabled={loading || section==='users'} onClick={()=>setRevision(v=>v+1)}>Refresh</Button><Button onClick={onClose}>Close</Button></>}>
- <section className="hex-admin" aria-busy={section==='overview' && loading}><header><h2>{connection.name}</h2><p>{connection.host}:{connection.port} · Read-only server overview</p></header>
- <nav className="hex-admin-nav" aria-label="Administration sections"><Button onClick={()=>setSection('overview')} aria-pressed={section==='overview'}>Overview</Button><Button onClick={()=>setSection('users')} aria-pressed={section==='users'}>Users</Button></nav>
- {section==='users'?<UserManagement key={connection.id} connectionId={connection.id}/>:<>
+ return <section className="hex-admin" aria-label="Database Administration">
+ <aside className="hex-admin-sidebar"><div className="hex-admin-server"><Server size={16}/><div><strong>{connection.name}</strong><small>{connection.host}:{connection.port}</small></div></div>
+ <nav className="hex-admin-nav" aria-label="Administration sections">
+ <Button variant="ghost" aria-pressed={section==='overview'} onClick={()=>setSection('overview')}><Server size={15}/>Overview</Button>
+ <Button variant="ghost" aria-pressed={section==='users'} onClick={()=>setSection('users')}><Users size={15}/>Users</Button>
+ </nav></aside>
+ <div className="hex-admin-content">{section==='users'?<UserManagement key={connection.id} connectionId={connection.id}/>:<section className="hex-admin-users" aria-busy={loading}>
+ <div className="hex-admin-heading"><h2>Server overview</h2><Button size="compact" disabled={loading} onClick={()=>setRevision(v=>v+1)}><RefreshCw size={14}/>Refresh</Button></div>
  {loading&&<p role="status">Loading server statistics…</p>}{error&&<p role="alert">Unable to refresh server overview: {error}</p>}
- <dl className="hex-admin-grid">{(Object.keys(labels) as (keyof Snapshot)[]).map(key=><div key={key}><dt>{labels[key]}</dt><dd>{snapshot[key]}</dd></div>)}</dl>
- <p>Statistics are point-in-time server values. Access depends on the connected database account. No server settings are modified.</p></>}</section></Dialog>;
+ <div className="hex-admin-account-table"><table><thead><tr><th>Property</th><th>Value</th></tr></thead><tbody>{(Object.keys(labels) as (keyof Snapshot)[]).map(key=><tr key={key}><td>{labels[key]}</td><td>{snapshot[key]}</td></tr>)}</tbody></table></div>
+ <footer className="hex-admin-footer">Point-in-time server statistics · Read-only</footer></section>}</div></section>;
 }
