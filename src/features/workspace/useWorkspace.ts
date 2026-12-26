@@ -1,3 +1,4 @@
+import { readDraftRecovery, saveDraftRecovery } from './draft-recovery';
 import { confirmAction } from '../../components/ui/action-dialog';
 import { hasTableDraft, discardTableDraft, confirmTableDiscard } from '../table-data/table-drafts';
 import { useEffect, useRef, useState } from 'react';
@@ -20,13 +21,13 @@ interface WorkspaceState { tabs: WorkspaceTab[]; active: string }
 const objectKinds = new Set<ObjectKind>(['Tables', 'Views', 'Procedures', 'Functions', 'Triggers', 'Events']);
 const objectId = (object: ObjectIdentity) => `object:${JSON.stringify([object.connectionId, object.database, object.objectKind, object.name])}`;
 
-const WORKSPACE_KEY = 'dataforge.workspace.v1';
+
 
 
 export function restoreWorkspace(connectionIds: readonly string[]): WorkspaceState {
   const empty: WorkspaceState = { tabs: [], active: 'home' };
   try {
-    const raw = localStorage.getItem(WORKSPACE_KEY);
+    const raw = readDraftRecovery();
     if (!raw) return empty;
     const saved = JSON.parse(raw);
     if (saved?.version !== 1 || !Array.isArray(saved.tabs)) return empty;
@@ -61,12 +62,15 @@ export function useWorkspace(connectionIds: readonly string[]) {
   const [persistenceError, setPersistenceError] = useState('');
   const counter = useRef(state.tabs.reduce((max, t) => t.kind === 'query' ? Math.max(max, Number(t.id.slice(6))) : max, 0));
   useEffect(() => {
-    try {
-      localStorage.setItem(WORKSPACE_KEY, JSON.stringify({ version: 1, ...state, tabs: state.tabs }));
-      setPersistenceError('');
-    } catch {
-      setPersistenceError('Workspace could not be saved locally. Keep a separate copy of important SQL drafts.');
-    }
+    let current = true;
+    const timer = window.setTimeout(() => {
+      void saveDraftRecovery(JSON.stringify({ version: 1, ...state })).then(() => {
+        if (current) setPersistenceError('');
+      }).catch(() => {
+        if (current) setPersistenceError('Secure workspace recovery could not be saved. Keep a separate copy of important SQL drafts.');
+      });
+    }, 250);
+    return () => { current = false; window.clearTimeout(timer); };
   }, [state]);
   const activate = (id: string) => setState(s => id === 'home' || s.tabs.some(t => t.id === id) ? { ...s, active: id } : s);
   const newQuery = (connectionId: string | null = null, database: string | null = null, sql = "") => {

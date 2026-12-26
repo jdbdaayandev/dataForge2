@@ -1,3 +1,4 @@
+import { initializeDraftRecovery } from './features/workspace/draft-recovery';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { invoke, isTauri } from '@tauri-apps/api/core';
@@ -12,7 +13,7 @@ function revealWindow() { if (isTauri()) void invoke('finish_startup').catch(err
 let settled = false;
 const timeout = window.setTimeout(() => { if (!settled) { render(<StartupScreen loading message="Startup is taking longer than expected." />); revealWindow(); } }, 10000);
 render(<StartupScreen loading message="Starting Hexora…" />);
-void import('./App').then(({ default: App }) => {
+void initializeDraftRecovery().then(() => import('./App')).then(({ default: App }) => {
   settled = true; window.clearTimeout(timeout);
   render(<React.StrictMode><StartupBoundary onFailure={revealWindow}><App /></StartupBoundary></React.StrictMode>);
 }).catch(error => {
