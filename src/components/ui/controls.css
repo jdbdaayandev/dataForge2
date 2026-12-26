@@ -63,3 +63,20 @@ input:is([type=checkbox],[type=radio]):not(.df-connection-checkbox-control input
 .df-compact-menu [aria-selected=true] svg{color:var(--app-primary);}
 .df-compact-select[aria-expanded=true] > svg{transform:rotate(180deg);}
 @media(forced-colors:active){input:is([type=checkbox],[type=radio]):not(.df-connection-checkbox-control input){appearance:auto;}input:is([type=checkbox],[type=radio]):not(.df-connection-checkbox-control input)::before{display:none;}}
+
+/* Phase 16.3.4: shared form and button states. Preserve compact dimensions. */
+.df-input:not(:disabled):not(:focus):hover {border-color:color-mix(in srgb,var(--app-primary) 55%,var(--app-border));}
+.df-input[readonly] {background:var(--app-surface);}
+.df-input[aria-invalid=true] {border-color:var(--app-danger);}
+.df-input[aria-invalid=true]:focus {outline-color:var(--app-danger);}
+.df-input:disabled {background:var(--app-secondary);}
+.df-button {transition:background-color 100ms,border-color 100ms;}
+.df-button svg {flex:none;}
+.df-button:active:not(:disabled) {filter:brightness(.94);}
+.df-button[data-variant=primary]:hover:not(:disabled) {background:var(--app-primary-hover,var(--app-primary));filter:none;}
+.df-button[aria-busy=true] {cursor:progress;}
+.df-button-spinner {animation:df-control-spin .8s linear infinite;}
+@keyframes df-control-spin {to {transform:rotate(360deg);}}
+.df-control-tooltip {position:fixed;z-index:2147483647;pointer-events:none;max-width:min(280px,calc(100vw - 16px));padding:5px 8px;border:1px solid var(--app-border);border-radius:5px;background:var(--app-surface);color:var(--app-foreground);font-family:inherit;font-size:11px;line-height:1.4;overflow-wrap:anywhere;box-shadow:0 3px 10px #0004;}
+@media(prefers-reduced-motion:reduce){.df-button{transition:none;}.df-button-spinner{animation:none;}}
+@media(forced-colors:active){.df-input[aria-invalid=true]{border:2px solid Mark;}.df-control-tooltip{border-color:CanvasText;}}
