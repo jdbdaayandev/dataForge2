@@ -18,7 +18,7 @@ import '../query/query-execution.css';
 import './table-data.css';
 import { getTableDraft, putTableDraft, discardTableDraft, sameCell, savingTables, uncertainTables } from './table-drafts';
 
-export default function TableDataWorkspace({ tab, connected }: { tab: ObjectTab; connected: boolean }) {
+export default function TableDataWorkspace({ tab, connected, onDataChanged, onInitialDataReady }: { tab: ObjectTab; connected: boolean; onDataChanged?: () => void; onInitialDataReady?: () => void }) {
     const [directExport,setDirectExport]=useState<ExportFormat|null>(null);
     const [result, setResult] = useState<QueryResult | null>(()=>getTableDraft(tab.id)?.result ?? null);
     const [metadata, setMetadata] = useState<TableMetadata | null>(()=>getTableDraft(tab.id)?.metadata ?? null);
@@ -66,6 +66,9 @@ export default function TableDataWorkspace({ tab, connected }: { tab: ObjectTab;
         setError('Loading stopped.');
         try { await cancelQuery(id); } catch { /* Ignore late cancellation errors. */ }
     }
+    useEffect(() => {
+        if (connected && !busy && (result || error)) onInitialDataReady?.();
+    }, [connected, busy, result, error, onInitialDataReady]);
     const draft = getTableDraft(tab.id);
     function edit(row: QueryCell[], col: number, value: QueryCell): string | void {
         if (!connected || inserting || uncertainTables.has(tab.id) || savingTables.has(tab.id) || busy || !result || !metadata?.primaryKey.length) return 'Editing unavailable.';
@@ -131,6 +134,7 @@ export default function TableDataWorkspace({ tab, connected }: { tab: ObjectTab;
         savingTables.add(tab.id);setSaving(true);setError('');setNotice('');
         try {
             await saveRows(tab,draft);
+            onDataChanged?.();
             discardTableDraft(tab.id);setResult(null);setNotice('Changes committed.');
         } catch(e) {
             const message=String(e);

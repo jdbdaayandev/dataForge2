@@ -1,6 +1,6 @@
 import { showNotice } from '../../components/ui/action-dialog';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Copy, RefreshCw, PencilRuler } from 'lucide-react';
 
 import { Button } from '../../components/ui';
@@ -54,28 +54,49 @@ export default function TableWorkspaceTabs({
     const [design, setDesign] = useState(false);
 
     const [dataRevision, setDataRevision] = useState(0);
+    const [infoRevision, setInfoRevision] = useState(0);
     const [revision, setRevision] = useState(0);
 
-    const requestKey = JSON.stringify([pane, connected, tab.connectionId, tab.database, tab.name, revision]);
-    const [loaded, setLoaded] = useState<{ key: string; value: QueryResult } | null>(null);
-    // A previous pane's result must never be rendered as the current pane's metadata.
-    const result = loaded?.key === requestKey ? loaded.value : null;
-    const [error, setError] = useState('');
+    const scope = JSON.stringify([connected, tab.connectionId, tab.database, tab.name]);
+    const requestKey = JSON.stringify([scope, pane]);
+    const cache = useRef(new Map<string, QueryResult>());
+    const requests = useRef(new Map<string, Promise<QueryResult | null>>());
+    const [, renderCache] = useState(0);
+    const result = connected ? cache.current.get(requestKey) ?? null : null;
+    const [failures, setFailures] = useState<Record<string, string>>({});
+    const error = failures[requestKey] ?? '';
     const [notice, setNotice] = useState('');
-    const [busy, setBusy] = useState(false);
+    const [dataReady, setDataReady] = useState(false);
+    const [pendingKey, setPendingKey] = useState<string | null>(null);
+    const busy = pendingKey === requestKey;
+    const failedKeys = useRef(new Set<string>());
+    const dirtyKeys = useRef(new Set<string>());
 
     useEffect(() => {
-        let active = true;
+        cache.current.clear();
+        requests.current.clear();
+        failedKeys.current.clear();
+        dirtyKeys.current.clear();
+        setDataReady(false);
+        setFailures({});
+        setPendingKey(null);
+        renderCache(v => v + 1);
+        return () => { cache.current.clear(); requests.current.clear(); };
+    }, [scope]);
 
-        setLoaded(null);
-        setError('');
-        setBusy(false);
-
-        if (pane === 'Data' || !connected) {
-            return;
-        }
-
-        setBusy(true);
+    useEffect(() => {
+        if (!connected || requests.current.size) return;
+        const order: Pane[] = ['Info', 'Structure', 'DDL', 'Indexes', 'Foreign Keys', 'Triggers'];
+        if (pane !== 'Data') order.unshift(pane);
+        else if (!dataReady) return;
+        const target = order.find(item => {
+            const key = JSON.stringify([scope, item]);
+            return (!cache.current.has(key) || dirtyKeys.current.has(key)) && !failedKeys.current.has(key);
+        });
+        if (!target) return;
+        const key = JSON.stringify([scope, target]);
+        setPendingKey(key);
+        dirtyKeys.current.delete(key);
 
         async function load() {
             const table =
@@ -99,7 +120,7 @@ export default function TableWorkspaceTabs({
 
             let sql = '';
 
-            switch (pane) {
+            switch (target) {
                 case 'Structure':
                     sql = `SHOW FULL COLUMNS FROM ${table}`;
                     break;
@@ -171,45 +192,39 @@ export default function TableWorkspaceTabs({
             });
         }
 
-        void load()
-            .then((response) => {
-                if (active) {
-                    if (response) setLoaded({ key: requestKey, value: response });
-                }
-            })
-            .catch((error) => {
-                if (active) {
-                    setError(String(error));
-                }
-            })
-            .finally(() => {
-                if (active) {
-                    setBusy(false);
-                }
-            });
-
-        return () => {
-            active = false;
-        };
-    }, [
-        requestKey,
-        pane,
-        connected,
-        tab.connectionId,
-        tab.database,
-        tab.name,
-        revision,
-    ]);
+        const started = load();
+        requests.current.set(key, started);
+        void started.then(response => {
+            if (requests.current.get(key) !== started) return;
+            if (response && !dirtyKeys.current.has(key)) cache.current.set(key, response);
+            setFailures(old => ({ ...old, [key]: '' }));
+        }, error => {
+            if (requests.current.get(key) !== started) return;
+            if (dirtyKeys.current.has(key)) return;
+            failedKeys.current.add(key);
+            setFailures(old => ({ ...old, [key]: String(error) }));
+        }).finally(() => {
+            if (requests.current.get(key) !== started) return;
+            requests.current.delete(key);
+            setPendingKey(null);
+            renderCache(v => v + 1);
+            setRevision(v => v + 1);
+        });
+    }, [scope, pane, connected, dataReady, revision]);
 
     useEffect(() => {
         setNotice('');
-    }, [pane, revision, connected]);
+    }, [pane, connected]);
 
     useEffect(() => {
         if (!connected) {
             setDesign(false);
         }
     }, [connected]);
+
+    useEffect(() => {
+        if (connected && dataReady) void import('./DdlEditorImpl').catch(() => {});
+    }, [connected, dataReady]);
 
     // Support both text and hexadecimal DDL metadata.
     let ddl = '';
@@ -227,6 +242,10 @@ export default function TableWorkspaceTabs({
     }
 
     const refresh = () => {
+        if (pane === 'Info') setInfoRevision(v => v + 1);
+        dirtyKeys.current.add(requestKey);
+        failedKeys.current.delete(requestKey);
+        setFailures(old => ({ ...old, [requestKey]: '' }));
         setRevision((value) => value + 1);
     };
 
@@ -252,6 +271,11 @@ export default function TableWorkspaceTabs({
 
     const handleDesignComplete = () => {
         setDesign(false);
+        setInfoRevision(v => v + 1);
+        cache.current.clear();
+        failedKeys.current.clear();
+        for (const key of requests.current.keys()) dirtyKeys.current.add(key);
+        setFailures({});
         setRevision((value) => value + 1);
         setDataRevision((value) => value + 1);
     };
@@ -354,6 +378,14 @@ export default function TableWorkspaceTabs({
                     key={dataRevision}
                     tab={tab}
                     connected={connected}
+                    onInitialDataReady={() => setDataReady(true)}
+                    onDataChanged={() => {
+                        const key = JSON.stringify([scope, 'Info']);
+                        setInfoRevision(v => v + 1);
+                        dirtyKeys.current.add(key);
+                        failedKeys.current.delete(key);
+                        setRevision(v => v + 1);
+                    }}
                 />
             </div>
 
@@ -432,8 +464,7 @@ export default function TableWorkspaceTabs({
                         className={
                             pane === 'DDL' &&
                             ddl &&
-                            !busy &&
-                            !error &&
+
                             connected
                                 ? 'df-ddl-pane'
                                 : 'df-table-tab-scroll'
@@ -441,18 +472,20 @@ export default function TableWorkspaceTabs({
                     >
                         {!connected ? (
                             <p>Connection unavailable.</p>
-                        ) : busy ? (
+                        ) : (!result && !error) ? (
                             <p>Loading…</p>
-                        ) : error ? (
+                        ) : error && !result ? (
                             <p role="alert">{error}</p>
                         ) : result ? (
                             <>
+                                {busy && <span role="status">Refreshing…</span>}
+                                {error && <p role="alert">Refresh failed: {error}</p>}
                                 {result.truncated && (
                                     <p>Results truncated.</p>
                                 )}
 
                                 {pane === 'Info' ? (
-                                    <TableInformation key={JSON.stringify([tab.connectionId, tab.database, tab.name, revision])} tab={tab} result={result} />
+                                    <TableInformation key={JSON.stringify([tab.connectionId, tab.database, tab.name, infoRevision])} tab={tab} result={result} />
                                 ) : pane === 'DDL' ? (
                                     ddl ? (
                                         <DdlEditor
