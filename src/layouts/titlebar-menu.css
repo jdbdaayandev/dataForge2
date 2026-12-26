@@ -7,12 +7,12 @@
 :root .app-shell .hex-integrated-titlebar .menu-bar { background:transparent; border:0; height:100%; padding:0; color:inherit; }
 .app-shell .hex-integrated-titlebar .menu-anchor > button.hex-menu-trigger { padding-inline:7px; }
 .app-shell .hex-integrated-titlebar .menu-dropdown { top:100%; color:var(--app-foreground); }
-.hex-palette-launcher { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-width:0; height:26px; padding:0 8px; border:1px solid var(--app-border); border-radius:5px; background:var(--app-surface); color:var(--app-muted); font-size:11px; cursor:pointer; }
+.hex-palette-launcher { display:flex; align-items:center; justify-content:center; gap:9px; box-sizing:border-box; width:100%; min-width:0; height:26px; padding:0 8px; border:1px solid var(--app-border); border-radius:5px; background:var(--app-surface); color:var(--app-muted); font:inherit; font-size:11px; line-height:16px; cursor:pointer; }
 .hex-palette-launcher:hover { background:var(--hex-hover); color:var(--app-foreground); }
 .hex-palette-launcher:focus-visible { outline:2px solid var(--hex-accent); outline-offset:1px; }
 .hex-palette-launcher:disabled { opacity:.5; cursor:default; }
-.hex-palette-launcher svg { flex-shrink:0; }
-.hex-palette-launcher span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-.hex-palette-launcher kbd { font-size:10px; white-space:nowrap; opacity:.8; }
+.hex-palette-launcher svg { display:block; flex:0 0 14px; width:14px; height:14px; }
+.hex-palette-launcher span { display:block; min-width:0; line-height:16px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.hex-palette-launcher kbd { display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; box-sizing:border-box; height:18px; padding:0 4px; border:1px solid var(--app-border); border-radius:3px; background:transparent; color:var(--app-muted); font:inherit; font-size:10px; line-height:14px; white-space:nowrap; }
 @media(max-width:1100px) { .hex-palette-launcher kbd { display:none; } }
 @media(max-width:780px) { .app-shell .hex-integrated-titlebar .menu-anchor > button.hex-menu-trigger { padding-inline:4px; } .hex-integrated-titlebar .window-buttons button { width:32px; } .hex-palette-launcher span { display:none; } .hex-palette-launcher { width:30px; padding:0; } }
