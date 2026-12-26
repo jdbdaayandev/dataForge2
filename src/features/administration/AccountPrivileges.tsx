@@ -37,24 +37,26 @@ export default function AccountPrivileges({connectionId,account,onClose}:Props){
   return ()=>{active=false;};
  },[connectionId,account.user,account.host,revision]);
  const visible=rows.filter(row=>Object.values(row).join(' ').toLowerCase().includes(search.trim().toLowerCase()));
- return <Dialog open size="compact" title="Account privileges" icon={<Shield/>} onClose={()=>{if(!busy)onClose();}} footer={<Button disabled={busy} onClick={onClose}>Close</Button>}>
-  <section className="hex-account-privileges" aria-busy={loading}>
+ return <Dialog open size="compact" title={editing?"Edit account privileges":"Account privileges"} icon={<Shield/>} onClose={()=>{if(!busy)onClose();}} footer={<>{editing&&choice&&<><Button disabled={busy} onClick={()=>setChoice(null)}>Discard</Button><Button variant="primary" disabled={busy||loading||!!error} onClick={()=>void apply()}>{busy?"Applying…":"Confirm change"}</Button></>}<Button disabled={busy} onClick={onClose}>Close</Button></>}>
+  <section className="hex-account-privileges" data-view={editing?"edit":"inspect"} aria-busy={loading}>
    <strong>{account.user}@{account.host}</strong>
-   <p className="hex-privilege-hint">Direct grants only. Roles, routine privileges and effective permissions may not be represented.</p>
-   <div className="hex-privilege-toolbar"><Button size="compact" disabled={busy||loading||!!error} onClick={()=>{setEditing(v=>!v);setChoice(null);}}>{editing?<List size={14}/>:<Pencil size={14}/>} {editing?'Inspect privileges':'Edit privileges'}</Button></div>
+   <p className="hex-privilege-hint">Direct grants only; inherited and routine privileges may not be shown.</p>
+   <div className="hex-privilege-toolbar"><Button size="compact" disabled={busy||(!editing&&(loading||!!error))} onClick={()=>{setEditing(v=>!v);setChoice(null);}}>{editing?<List size={14}/>:<Pencil size={14}/>} {editing?'Inspect privileges':'Edit privileges'}</Button></div>
    {notice&&<Feedback tone="info">{notice}</Feedback>}
-   {editing&&!loading&&!error&&<>
+   {editing&&(loading?<EmptyState loading title="Loading privileges…"/>:error?<EmptyState tone="error" title="Unable to inspect privileges" description={error} onRetry={()=>setRevision(v=>v+1)}/>:<>
     <div className="hex-privilege-toolbar"><Button disabled={busy} variant={scope==='global'?'primary':'outline'} onClick={()=>{setScope('global');setChoice(null);}}>Global</Button><Button disabled={busy} variant={scope==='database'?'primary':'outline'} onClick={()=>{setScope('database');setChoice(null);}}>Database</Button></div>
     {scope==='database'&&<Input aria-label="Database name" placeholder="Database name" value={schema} disabled={busy} onChange={e=>{setSchema(e.target.value);setChoice(null);}}/>}
     <Feedback tone="info">{scope==='global'?'Global permissions affect every database.':'Enter an existing database name (letters, digits or hyphens only). System databases are excluded.'} Unchecked means no visible direct grant, not necessarily denied. One change at a time.</Feedback>
-    <div className="hex-global-options">{editable.map(privilege=><Checkbox key={privilege} label={privilege} checked={choice?.privilege===privilege?choice.grant:granted.has(privilege)} disabled={busy||(scope==='database'&&!validSchema)} onChange={e=>setChoice(e.target.checked===granted.has(privilege)?null:{privilege,grant:e.target.checked})}/>)}</div>
-    {choice&&<><Feedback tone="info">Confirm {choice.grant?'GRANT':'REVOKE'} {choice.privilege} ON {scope==='global'?'*.*':`${schema}.*`} for {account.user}@{account.host}.</Feedback><div className="hex-privilege-toolbar"><Button disabled={busy} onClick={()=>setChoice(null)}>Discard</Button><Button variant="primary" disabled={busy} onClick={()=>void apply()}>{busy?'Applying…':'Confirm change'}</Button></div></>}
-   </>}
+    <div className="hex-global-options">{editable.map(privilege=><Checkbox key={privilege} label={privilege} checked={choice?.privilege===privilege?choice.grant:granted.has(privilege)} disabled={busy||(!!choice&&choice.privilege!==privilege)||(scope==='database'&&!validSchema)} onChange={e=>setChoice(e.target.checked===granted.has(privilege)?null:{privilege,grant:e.target.checked})}/>)}</div>
+    {choice&&<Feedback tone="info">Confirm {choice.grant?'GRANT':'REVOKE'} {choice.privilege} ON {scope==='global'?'*.*':`${schema}.*`} for {account.user}@{account.host}.</Feedback>}
+   </>)}
+   {!editing&&<>
    <div className="hex-privilege-toolbar"><Input aria-label="Search privileges" placeholder="Search privileges" value={search} onChange={e=>setSearch(e.target.value)}/><IconButton label="Refresh privileges" disabled={loading||busy} onClick={()=>{setChoice(null);setRevision(v=>v+1);}}><RefreshCw size={14}/></IconButton></div>
-   <div className="hex-privilege-grid">
+   <div className="hex-privilege-grid" tabIndex={0} role="region" aria-label="Privilege table">
     {loading?<EmptyState loading title="Loading privileges…"/>:error?<EmptyState tone="error" title="Unable to inspect privileges" description={error} onRetry={()=>setRevision(v=>v+1)}/>:!visible.length?<EmptyState title={rows.length?'No matching privileges':'No visible privileges'} description={rows.length?'Try a different search.':'This does not prove the account has no permissions.'} action={rows.length?<Button size="compact" onClick={()=>setSearch('')}>Clear search</Button>:undefined}/>:<table><thead><tr>{['Scope','Object','Privilege','Grantable'].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead><tbody>{visible.map((row,i)=><tr key={i}><td>{row.scope}</td><td>{[row.schema,row.table,row.column].filter(v=>v!==null).join('.')||'All objects'}</td><td>{row.privilege}</td><td><span className="hex-privilege-grantable">{row.grantable==='YES'?<Check size={13}/>:<X size={13}/>} {row.grantable}</span></td></tr>)}</tbody></table>}
    </div>
    <footer role="status">{loading?'Loading…':error?'Inspection unavailable':`${visible.length} of ${rows.length} visible privileges`}</footer>
+   </>}
   </section>
  </Dialog>;
 }
