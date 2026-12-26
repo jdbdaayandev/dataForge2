@@ -1,3 +1,4 @@
+import ExecuteSqlFileDialog from '../restore/ExecuteSqlFileDialog';
 import SqlDumpDialog, {dumpModes, type DumpMode} from '../backup/SqlDumpDialog';
 import { subscribeMetadataChange } from './metadata-events';
 import ComparisonDialog from '../comparison/ComparisonDialog';
@@ -122,6 +123,7 @@ function SchemaNode({ schema, connectionId, query, selected, onSelect, onChanged
     const [opened, setOpened] = useState(false);
     const openComparison=useContext(ComparisonContext);
     const openRestore=useContext(RestoreContext);
+    const [sqlFileOpen,setSqlFileOpen]=useState(false);
     const openBackup=useContext(BackupContext);
     const [expanded, setExpanded] = useState(false);
     const [revision, setRevision] = useState(0);
@@ -177,7 +179,9 @@ function SchemaNode({ schema, connectionId, query, selected, onSelect, onChanged
             {opened && <div hidden={!expanded}><div className="df-object-folders" key={revision}>
                 {objectFolders.map(folder => <ObjectFolder key={folder} name={folder} connectionId={connectionId} schema={schema.name} query={schema.name.toLowerCase().includes(query)?"":query}/>)}
             </div></div>}
+            {sqlFileOpen&&<ExecuteSqlFileDialog connectionId={connectionId} schema={schema.name} onClose={()=>setSqlFileOpen(false)} onChanged={()=>{setRevision(v=>v+1);onChanged();}}/>}
             {menu && createPortal(<div ref={menuRef} className="df-explorer-context" style={{left:menu.x,top:menu.y}}>
+                <button disabled={!opened||schema.system||protectedDatabase(schema.name)} className="df-explorer-context-item" onClick={()=>{setMenu(null);setSqlFileOpen(true);}}><Code2 size={14}/>Execute SQL File...</button>
                 <button disabled={!opened} className="df-explorer-context-item" onClick={()=>{if(!opened)return;setMenu(null);openRestore(connectionId,schema.name);}}><Database size={14}/>Restore Database</button>
                 
                 <button disabled={!opened} className="df-explorer-context-item" onClick={()=>{if(!opened)return;setMenu(null);openBackup(connectionId,schema.name);}}><Database size={14}/>Backup Database</button><DumpSubmenu choose={mode=>{setMenu(null);openBackup(connectionId,schema.name,undefined,mode);}}/>
