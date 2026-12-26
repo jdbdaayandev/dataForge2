@@ -45,7 +45,7 @@ fn tokens(sql: &str) -> Result<Vec<Vec<String>>, &'static str> {
             }
             b'\'' | b'"' | b'`' => {
                 let q = b[i];
-                first.push("<QUOTED>".into());
+                first.push(if q == b'`' { "<IDENTIFIER>" } else { "<QUOTED>" }.into());
                 i += 1;
                 loop {
                     if i >= b.len() { return Err("Unterminated quoted token."); }
@@ -126,6 +126,7 @@ fn modification_risk(t: &[String]) -> Option<(RiskLevel, &'static str)> {
 // Views may still have side effects; this is advisory, not a read-only guarantee.
 fn simple_select(t: &[String]) -> bool {
     fn name(s: &str) -> bool {
+        if s == "<IDENTIFIER>" { return true; }
         !s.is_empty() && s.as_bytes()[0].is_ascii_alphabetic() &&
         s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_') &&
         !matches!(s, "INTO" | "FROM" | "FOR" | "LOCK" | "PROCEDURE" | "OUTFILE" | "DUMPFILE" | "SELECT" | "LIMIT" | "WHERE" | "UNION" | "AS")
@@ -213,6 +214,16 @@ mod tests {
     #[test] fn outer_where() { for sql in ["UPDATE t SET x=1 WHERE id=2", "DELETE FROM t WHERE id IN (SELECT id FROM s WHERE x=1)"] { assert_eq!(analyze(sql).risk, RiskLevel::High); } }
     #[test] fn mixed_modification() { assert_eq!(analyze("SHOW TABLES; DELETE FROM t").risk, RiskLevel::Critical); }
     #[test] fn simple_reads() { for sql in ["SELECT 1", "SELECT * FROM tbl_user", "SELECT id,email FROM tbl_user LIMIT 10"] { let a=analyze(sql); assert_eq!(a.risk,RiskLevel::Low); assert!(!a.requires_confirmation); } }
+    #[test] fn backtick_identifiers() {
+        for sql in ["SELECT * FROM `dataforge_benchmark`;", "SELECT `id`, `email` FROM `tbl_user` LIMIT 10", "SELECT * FROM `t` WHERE `id`=1", "SELECT * FROM `a``b`", "SELECT * FROM `a;b`; SELECT 1", "SELECT * FROM `WHERE`"] {
+            let a = analyze(sql); assert_eq!(a.risk, RiskLevel::Low, "{}", sql); assert!(!a.requires_confirmation);
+        }
+    }
+    #[test] fn quoted_identifier_safety() {
+        for sql in ["SELECT * FROM 't'", "SELECT * FROM \"t\"", "SELECT * FROM `t` FOR UPDATE", "SELECT * FROM `t` INTO OUTFILE 'x'", "SELECT `f`() FROM `t`", "SELECT * FROM `t`; DROP TABLE `t`", "SELECT * FROM `t` /*! LIMIT 1 */", "SELECT * FROM `unterminated"] {
+            assert!(analyze(sql).requires_confirmation, "{}", sql);
+        }
+    }
     #[test] fn filtered_reads() {
         for sql in ["SELECT * FROM benchmark_records WHERE id > 1000;", "SELECT * FROM t WHERE id=1", "SELECT id FROM t WHERE id>=1 LIMIT 10", "SELECT * FROM t WHERE id<>1", "SELECT * FROM t WHERE id!=1"] {
             let a = analyze(sql); assert_eq!(a.risk, RiskLevel::Low, "{}", sql); assert!(!a.requires_confirmation);
