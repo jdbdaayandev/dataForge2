@@ -1,3 +1,4 @@
+import { Pencil, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { Button, Dialog, Input } from '../../components/ui';
@@ -21,7 +22,7 @@ export default function ModifyAccount({connectionId,account,mode,onClose,onDone,
   catch(e){setError(typeof e==='string'?e:'Account modification not confirmed. Refresh and verify before retrying.');onUncertain();}
   finally{running.current=false;setBusy(false);}
  }
- return <Dialog open title={deleting?'Delete database account':'Rename database account'} size="compact" onClose={close} footer={<><Button disabled={busy} onClick={close}>{attempted?'Close':'Cancel'}</Button><Button variant={deleting?'danger':'primary'} loading={busy} disabled={!valid} onClick={()=>void submit()}>{deleting?'Delete account':'Rename account'}</Button></>}>
+ return <Dialog open title={deleting?'Delete database account':'Rename database account'} size="compact" icon={deleting?<Trash2/>:<Pencil/>} onClose={close} footer={<><Button disabled={busy} onClick={close}>{attempted?'Close':'Cancel'}</Button><Button variant={deleting?'danger':'primary'} loading={busy} disabled={!valid} onClick={()=>void submit()}>{deleting?<Trash2/>:<Pencil/>}{deleting?'Delete account':'Rename account'}</Button></>}>
   <form className="hex-create-account" onSubmit={e=>{e.preventDefault();void submit();}}>
    <label>Account<Input readOnly value={identity}/></label>
    {!deleting&&<label>New username<Input value={name} maxLength={16} disabled={busy||attempted} onChange={e=>setName(e.target.value)}/></label>}

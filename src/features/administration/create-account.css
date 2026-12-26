@@ -1,4 +1,13 @@
-.hex-create-account { display:grid; gap:12px; }
-.hex-create-account label { display:grid; gap:5px; }
-.hex-create-account label:has(input[type=checkbox]) { display:flex; align-items:center; }
-.hex-create-account p { margin:0; font-size:12px; }
+/* Scoped account dialogs; shared controls retain their theme and focus styles. */
+.df-dialog:has(.hex-create-account) { width:460px; max-width:calc(100vw - 32px); }
+.df-dialog:has(.hex-create-account) > .df-dialog-body { padding:14px 16px; }
+.hex-create-account { display:grid; gap:10px; font-size:12px; }
+.hex-create-account > label, .hex-account-field { display:grid; gap:5px; min-width:0; }
+.hex-create-account label:has(input[type=checkbox]) { display:flex; align-items:center; gap:8px; }
+.hex-account-password { display:flex; align-items:center; gap:5px; }
+.hex-account-password > .df-input { flex:1; min-width:0; }
+.hex-create-account .df-compact-select { width:100%; height:32px; font-size:12px; }
+.hex-create-account p { margin:0; font-size:12px; line-height:1.45; overflow-wrap:anywhere; }
+.hex-account-hint { color:var(--app-muted); }
+.hex-account-warning { display:grid; gap:6px; border-inline-start:2px solid var(--app-warning); padding-inline-start:9px; }
+.hex-create-account [role=alert] { color:var(--app-danger); }

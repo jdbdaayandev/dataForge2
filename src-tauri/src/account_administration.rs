@@ -1,5 +1,6 @@
 //! Dedicated account creation; never route credentials through query history.
 use std::time::Duration;
+use sqlx::Executor;
 use crate::database::pool;
 
 fn statement(user: &str, host: &str, password: &str) -> Result<String, String> {
@@ -26,7 +27,7 @@ pub async fn database_create_account(window: tauri::WebviewWindow, connection_id
     // SQLx statement logging must be disabled in connection_options.
     // Use text protocol for legacy CREATE USER compatibility.
     let result = tokio::time::timeout(Duration::from_secs(30), async {
-        sqlx::raw_sql(&sql).execute(&pool).await.map(|_| ())
+        (&pool).execute(sql.as_str()).await.map(|_| ())
     }).await;
     match result {
         Ok(Ok(())) => Ok(()),
@@ -57,7 +58,7 @@ pub async fn database_change_account_password(window: tauri::WebviewWindow, conn
         let minor = parts.next().and_then(|v| v.parse::<u32>().ok()).ok_or(())?;
         let legacy = version.to_ascii_lowercase().contains("mariadb") || (major, minor) < (5, 7);
         let sql = password_statement(&user, &host, &password, legacy).map_err(|_| ())?;
-        sqlx::raw_sql(&sql).execute(&pool).await.map(|_| ()).map_err(|_| ())
+        (&pool).execute(sql.as_str()).await.map(|_| ()).map_err(|_| ())
     }).await;
     match result {
         Ok(Ok(())) => Ok(()),
@@ -96,7 +97,7 @@ pub async fn database_modify_account(window: tauri::WebviewWindow, connection_id
         let mut conn = pool.acquire().await.map_err(|_| "Cannot acquire database connection.".to_string())?;
         let current: String = sqlx::query_scalar("SELECT CURRENT_USER()").fetch_one(&mut *conn).await.map_err(|_| "Cannot verify authenticated account.".to_string())?;
         protect_current(&current, &user, &host)?;
-        sqlx::raw_sql(&sql).execute(&mut *conn).await.map(|_| ()).map_err(|_| "Account modification not confirmed. Check permissions, account existence and dependencies. Refresh before retrying.".to_string())
+        (&mut *conn).execute(sql.as_str()).await.map(|_| ()).map_err(|_| "Account modification not confirmed. Check permissions, account existence and dependencies. Refresh before retrying.".to_string())
     }).await.map_err(|_| "Account modification timed out; outcome unknown. Refresh before retrying.".to_string())?
 }
 
