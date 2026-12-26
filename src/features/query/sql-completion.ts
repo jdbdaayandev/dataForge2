@@ -9,13 +9,36 @@ type Context = { connectionId: string | null; schema: string | null; connected: 
 export function registerSqlCompletion(uri: string, context: Context): IDisposable {
     let disposed = false;
     const cache = new Map<string, { expires: number; promise: Promise<string[]> }>();
-    function load(key: string, fetch: () => Promise<string[]>) {
+    const TTL_MS = 30000;
+    const MAX_ENTRIES = 64;
+    function prune(now: number) {
+        for (const [key, entry] of cache) {
+            if (entry.expires <= now) cache.delete(key);
+        }
+    }
+    function load(key: string, fetch: () => Promise<string[]>): Promise<string[]> {
+        if (disposed) return Promise.resolve([]);
+        const now = Date.now();
+        prune(now);
         const old = cache.get(key);
-        if (old && old.expires > Date.now()) return old.promise;
-        const promise = fetch().catch(() => { cache.delete(key); return []; });
-        cache.set(key, { expires: Date.now() + 30000, promise });
+        if (old) {
+            cache.delete(key);
+            cache.set(key, old);
+            return old.promise;
+        }
+        const promise: Promise<string[]> = Promise.resolve().then(fetch).catch(() => {
+            if (cache.get(key)?.promise === promise) cache.delete(key);
+            return [];
+        });
+        cache.set(key, { expires: now + TTL_MS, promise });
+        while (cache.size > MAX_ENTRIES) {
+            const oldest = cache.keys().next();
+            if (oldest.done) break;
+            cache.delete(oldest.value);
+        }
         return promise;
     }
+    const cleanupTimer = setInterval(() => prune(Date.now()), TTL_MS);
     const provider = languages.registerCompletionItemProvider('sql', {
         // Spaces must not open the suggestion widget. Ctrl+Space remains available.
         triggerCharacters: ['.'],
@@ -53,5 +76,5 @@ export function registerSqlCompletion(uri: string, context: Context): IDisposabl
             return { suggestions };
         },
     });
-    return { dispose() { disposed = true; cache.clear(); provider.dispose(); } };
+    return { dispose() { if (disposed) return; disposed = true; clearInterval(cleanupTimer); cache.clear(); provider.dispose(); } };
 }
