@@ -1,3 +1,4 @@
+import './create-account.css';
 import { UserPlus } from 'lucide-react';
 import { useRef, useState } from 'react';
 import PasswordField from './PasswordField';

@@ -1,3 +1,4 @@
+import './create-account.css';
 import { Pencil, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
