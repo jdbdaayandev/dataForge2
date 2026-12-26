@@ -1,3 +1,4 @@
+import { matchEditorAction } from '../../commands/editor-shortcuts';
 import { confirmAction } from '../../components/ui/action-dialog';
 import { planRecovery } from '../guardian/recovery-plan';
 import { createRecovery, readActivity, recordActivity, clearActivity } from '../guardian/recovery';
@@ -180,6 +181,23 @@ export default function QueryExecutionWorkspace({ tab, connected, preferences, o
             if (active.current) setHistoryError(`Guardian analysis failed. SQL was not executed: ${String(error)}`);
         } finally { if (active.current) setChecking(false); }
     }
+    useEffect(() => {
+        const handle = (event: KeyboardEvent) => {
+            const node = instance.current?.getDomNode();
+            if (!node || !(event.target instanceof Node) || !node.contains(event.target) || !instance.current?.hasTextFocus()) return;
+            if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || warning || document.querySelector('dialog[open], [aria-modal="true"]')) return;
+            const action = matchEditorAction(event);
+            if (!action) return;
+            event.preventDefault(); event.stopPropagation();
+            if (event.repeat) return;
+            if (action === 'run' && canRun && tab.sql.trim()) void run(false);
+            if (action === 'selection' && canRun && hasSelection) void run(true);
+            if (action === 'format' && !busy && !checking && tab.sql.trim()) formatDraft();
+            if (action === 'stop' && busy && !state?.cancelling) void runs.stop(tab.id);
+        };
+        window.addEventListener('keydown', handle, true);
+        return () => window.removeEventListener('keydown', handle, true);
+    });
     return <>
         {warning && <dialog ref={guardDialog} className="hex-guardian-warning" aria-labelledby="hex-guardian-title" onCancel={e => { e.preventDefault(); cancelWarning(); }}>
             <h2 id="hex-guardian-title">Smart Query Guardian — {warning.assessment.risk.toUpperCase()}</h2>
