@@ -1,0 +1,11 @@
+.hex-action-dialog { width: 440px; --action-tone: var(--app-primary, #2563eb); }
+.hex-action-dialog[data-kind="warning"], .hex-action-dialog[data-kind="guardian"] { --action-tone: #d97706; }
+.hex-action-dialog[data-kind="danger"], .hex-action-dialog[data-kind="error"] { --action-tone: var(--app-danger, #dc2626); }
+.hex-action-dialog[data-kind="success"] { --action-tone: #16a34a; }
+.hex-action-dialog .df-dialog-header { padding: 9px 14px; }
+.hex-action-dialog .hex-action-close { width: 28px; height: 28px; padding: 0; color: var(--app-muted); }
+.hex-action-dialog .df-dialog-body { display: flex; align-items: flex-start; gap: 14px; padding: 22px 18px; }
+.hex-action-symbol { display: grid; place-items: center; flex: 0 0 44px; height: 44px; border-radius: 9px; color: var(--action-tone); background: color-mix(in srgb, var(--action-tone) 13%, transparent); }
+.hex-action-symbol svg { width: 25px; height: 25px; }
+.hex-action-message { min-width: 0; align-self: center; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.55; }
+.hex-action-dialog .df-dialog-footer { flex-wrap: wrap; }
