@@ -40,3 +40,26 @@
 .df-compact-menu{position:fixed;z-index:10000;box-sizing:border-box;overflow:auto;padding:2px;border:1px solid var(--app-border,#8885);border-radius:3px;background:var(--app-surface,Canvas);color:var(--app-foreground,CanvasText);font-family:inherit;font-size:11px;box-shadow:0 4px 12px #0003;}
 .df-compact-menu [role=option]{display:flex;align-items:center;justify-content:space-between;gap:4px;height:23px;padding:0 5px;cursor:pointer;}
 .df-compact-menu [data-active=true]{background:color-mix(in srgb,var(--app-primary,#3b82f6) 16%,transparent);}
+
+/* Phase 16.3.3: shared choice controls. Keep the connection form's existing overlay intact. */
+input:is([type=checkbox],[type=radio]):not(.df-connection-checkbox-control input) {
+ appearance:none; display:inline-grid; place-content:center; box-sizing:border-box;
+ width:16px; height:16px; margin:0; flex:none; vertical-align:middle;
+ border:1px solid var(--app-border); background:var(--app-background); cursor:pointer;
+}
+input[type=checkbox]:not(.df-connection-checkbox-control input){border-radius:4px;}
+input[type=radio]:not(.df-connection-checkbox-control input){border-radius:50%;}
+input:is([type=checkbox],[type=radio])[data-size=compact]:not(.df-connection-checkbox-control input){width:13px;height:13px;}
+input:is([type=checkbox],[type=radio]):not(.df-connection-checkbox-control input):hover:not(:disabled){border-color:var(--app-primary);}
+input:is([type=checkbox],[type=radio]):not(.df-connection-checkbox-control input):focus-visible{outline:2px solid var(--app-primary);outline-offset:2px;}
+input[type=checkbox]:not(.df-connection-checkbox-control input):is(:checked,:indeterminate){background:var(--app-primary);border-color:var(--app-primary);}
+input[type=checkbox]:not(.df-connection-checkbox-control input):checked::before{content:"";width:8px;height:5px;border-left:2px solid var(--app-background);border-bottom:2px solid var(--app-background);transform:translateY(-1px) rotate(-45deg);}
+input[type=checkbox]:not(.df-connection-checkbox-control input):indeterminate::before{content:"";width:8px;height:2px;background:var(--app-background);border:0;transform:none;}
+input[type=radio]:not(.df-connection-checkbox-control input):checked{border-color:var(--app-primary);}
+input[type=radio]:not(.df-connection-checkbox-control input):checked::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--app-primary);}
+input:is([type=checkbox],[type=radio]):not(.df-connection-checkbox-control input):disabled{opacity:.5;cursor:not-allowed;}
+.df-compact-select:hover:not(:disabled),.df-compact-select[aria-expanded=true]{border-color:var(--app-primary);}
+.df-compact-menu [role=option]{border-radius:3px;}
+.df-compact-menu [aria-selected=true] svg{color:var(--app-primary);}
+.df-compact-select[aria-expanded=true] > svg{transform:rotate(180deg);}
+@media(forced-colors:active){input:is([type=checkbox],[type=radio]):not(.df-connection-checkbox-control input){appearance:auto;}input:is([type=checkbox],[type=radio]):not(.df-connection-checkbox-control input)::before{display:none;}}

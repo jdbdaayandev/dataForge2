@@ -19,3 +19,6 @@
 .df-db-fields{display:flex;flex-direction:column;gap:12px;font-size:12px;}
 .df-db-field{display:flex;flex-direction:column;gap:5px;min-width:0;}
 .df-db-preview{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:10px;border:1px solid var(--app-border);border-radius:4px;background:var(--app-background);font:11px/1.5 Consolas,monospace;}
+
+.df-search-select:hover:not(:disabled),.df-search-select[aria-expanded=true]{border-color:var(--app-primary);}
+.df-search-select[aria-expanded=true] > svg{transform:rotate(180deg);}
