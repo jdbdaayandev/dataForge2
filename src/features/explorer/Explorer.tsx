@@ -277,7 +277,7 @@ function ObjectList({ connectionId, schema, kind, query }: { connectionId: strin
     const [error, setError] = useState("");
     const [revision, setRevision] = useState(0);
     useEffect(() => subscribeMetadataChange(change => {
-        if (change.connectionId === connectionId && change.scope === 'objects') setRevision(n => n + 1);
+        if (change.connectionId === connectionId && change.scope !== 'data') setRevision(n => n + 1);
     }), [connectionId]);
     const request = useMetadataRequest<string[]>(JSON.stringify([connectionId, schema, kind, revision]));
     useEffect(() => {

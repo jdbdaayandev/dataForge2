@@ -1,3 +1,4 @@
+import { publishDatabaseChange } from '../explorer/metadata-events';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { TransferLayout, TransferStatus, TransferMetrics, FormatIcon } from './TransferLayout';
@@ -61,7 +62,7 @@ export default function ImportWizard({connectionId,schema,table,onClose}:{connec
             const result=path?await invoke<P>('database_stream_import',{input:{connectionId,database:schema,table:target,columns:indices.map(i=>mapping[i]),indices,expectedColumns:preview.columns,source:{path,delimiter,headers},jobId}}):await invoke<P>('database_batch_import',{input:{connectionId,database:schema,table:target,columns:indices.map(i=>mapping[i]),rows:structured.current!.rows.map(r=>indices.map(i=>r[i])),jobId}});
             if(active.current){setProgress({...result,bytesRead:result.bytesRead??result.processed,bytesTotal:result.bytesTotal??result.total});setRunState('success');}
         }catch(e){if(active.current){setError(String(e));setRunState('failed');}}
-        finally{job.current='';stop?.();locked.current=false;if(active.current){setBusy(false);setElapsed((performance.now()-started)/1000);}}
+        finally{publishDatabaseChange(connectionId,'data');job.current='';stop?.();locked.current=false;if(active.current){setBusy(false);setElapsed((performance.now()-started)/1000);}}
     }
     async function next(){
         if(locked.current)return;locked.current=true;setBusy(true);setError('');

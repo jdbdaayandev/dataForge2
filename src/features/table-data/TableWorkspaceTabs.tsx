@@ -1,3 +1,4 @@
+import { subscribeMetadataChange } from '../explorer/metadata-events';
 import { showNotice } from '../../components/ui/action-dialog';
 
 import { useEffect, useRef, useState } from 'react';
@@ -102,6 +103,20 @@ export default function TableWorkspaceTabs({
         renderCache(v => v + 1);
         return () => { countEpoch.current++; countRequest.current = null; cache.current.clear(); requests.current.clear(); };
     }, [scope]);
+
+    useEffect(() => subscribeMetadataChange(change => {
+        if (!connected || change.connectionId !== tab.connectionId || change.sourceTabId === tab.id) return;
+        invalidateCount();
+        setInfoRevision(v => v + 1);
+        const panes: Pane[] = change.scope === 'data' ? ['Info'] : ['Info','Structure','DDL','Indexes','Foreign Keys','Triggers'];
+        for (const item of panes) {
+            const key = JSON.stringify([scope, item]);
+            dirtyKeys.current.add(key);
+            failedKeys.current.delete(key);
+        }
+        setFailures({});
+        setRevision(v => v + 1);
+    }), [scope, tab.id]);
 
     function requestCount() {
         if (!connected || countRequest.current !== null) return;

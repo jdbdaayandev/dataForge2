@@ -1,3 +1,4 @@
+import { publishDatabaseChange } from '../explorer/metadata-events';
 import {useEffect,useRef,useState} from 'react';
 import {FileCode,FolderOpen,Play,Square,X} from 'lucide-react';
 import {invoke} from '@tauri-apps/api/core';
@@ -23,7 +24,7 @@ export default function ExecuteSqlFileDialog({connectionId,connectionName,schema
  setBusy(true);setAttempted(true);started.current=Date.now();failures.current=0;setStatus('Validating SQL file…');setLogs(['Validating SQL file…']);
  const id=crypto.randomUUID();job.current=id;stop=await listen<Event>('hexora-sql-file-progress',e=>{const p=e.payload;if(p.jobId!==id)return;setCount(p.statements);setTotal(p.total);setFailed(p.failed);setStatus('Executing SQL statements…');if(p.failed>failures.current||p.statements===0)setLogs(old=>[...old,p.message].slice(-100));failures.current=p.failed;});
  executed=true;const n=await invoke<number>('sql_file_execute',{input:{connectionId,database:schema,path:source.path,jobId:id,continueOnError,encoding}});setStatus(`Finished: ${n} succeeded, ${failures.current} failed.`);setLogs(old=>[...old,`Finished: ${n} succeeded, ${failures.current} failed.`].slice(-100));
- }catch(e){setStatus(String(e));setLogs(old=>[...old,String(e)].slice(-100));}finally{stop?.();job.current=null;lock.current=false;setBusy(false);if(started.current)setElapsed(Math.floor((Date.now()-started.current)/1000));if(executed&&refresh)onChanged();}}
+ }catch(e){setStatus(String(e));setLogs(old=>[...old,String(e)].slice(-100));}finally{stop?.();job.current=null;lock.current=false;setBusy(false);if(started.current)setElapsed(Math.floor((Date.now()-started.current)/1000));if(executed){publishDatabaseChange(connectionId,'databases');if(refresh)onChanged();}}}
  async function cancel(){if(!job.current)return;try{const ok=await invoke<boolean>('backup_job_cancel',{jobId:job.current});setStatus(ok?'Cancellation requested; waiting for current statement.':'Job not available yet.');}catch(e){setStatus(String(e));}}
  return <Dialog open size="compact" icon={<FileCode/>} title="Execute SQL File" onClose={()=>{if(!lock.current&&!browsing)onClose();}} footer={<><span className="hex-sql-footer-status" role="status">{busy?'Running…':attempted?'Finished':'Ready'}</span>{busy&&<Button onClick={()=>void cancel()}><Square aria-hidden="true"/>Stop</Button>}<Button disabled={busy||browsing} onClick={onClose}><X aria-hidden="true"/>Close</Button><Button variant="primary" disabled={!permitted||busy||browsing||attempted||!source} onClick={()=>void start()}><Play aria-hidden="true"/>Start</Button></>}>
  <div className="hex-sql-file"><div className="hex-sql-target"><div><small>Connection</small><strong>{connectionName}</strong></div><div><small>Database</small><strong>{schema}</strong></div></div>

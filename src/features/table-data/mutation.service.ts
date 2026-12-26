@@ -1,3 +1,4 @@
+import { publishDatabaseChange } from '../explorer/metadata-events';
 import { invoke } from '@tauri-apps/api/core';
 import type { ObjectTab } from '../workspace/useWorkspace';
 import type { QueryCell } from '../query/query.service';
@@ -16,4 +17,4 @@ export function buildOperations(d:TableDraft):Operation[]{
     for(const row of d.inserted??[])ops.push({kind:'insert',values:Object.fromEntries(Object.entries(row).map(([k,v])=>[k,value(v)]))});
     return ops;
 }
-export function saveRows(tab:ObjectTab,draft:TableDraft){return invoke<void>('database_mysql_save_rows',{input:{connectionId:tab.connectionId,database:tab.database,table:tab.name,operations:buildOperations(draft)}});}
+export function saveRows(tab:ObjectTab,draft:TableDraft){return invoke<void>('database_mysql_save_rows',{input:{connectionId:tab.connectionId,database:tab.database,table:tab.name,operations:buildOperations(draft)}}).then(()=>publishDatabaseChange(tab.connectionId,'data',tab.id),error=>{publishDatabaseChange(tab.connectionId,'data');throw error;});}

@@ -88,6 +88,7 @@ export function executeQuery(input: QueryInput, onProgress?: (progress: QueryPro
         return { ...result, clientElapsedMs };
     }, error => {
         recordQueryTiming({ durationMs: performance.now() - start, backendMs: null, rows: 0, ok: false });
+        publishMetadataChange(input.connectionId, input.sql);
         throw error;
     });
 }

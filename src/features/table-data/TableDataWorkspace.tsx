@@ -1,3 +1,4 @@
+import { subscribeMetadataChange } from '../explorer/metadata-events';
 import { confirmAction } from '../../components/ui/action-dialog';
 import { Button, Input } from '../../components/ui';
 import TableFilterPanel from './TableFilterPanel';
@@ -33,6 +34,14 @@ export default function TableDataWorkspace({ tab, connected, onDataChanged, onIn
     const [notice,setNotice]=useState('');
     const [error, setError] = useState('');
     const pending = useRef<string | null>(null);
+    const [externalRevision, setExternalRevision] = useState(0);
+    const appliedRevision = useRef(0);
+    const schemaDirty = useRef(false);
+    useEffect(() => subscribeMetadataChange(change => {
+        if (change.connectionId !== tab.connectionId || change.sourceTabId === tab.id) return;
+        if (change.scope !== 'data') schemaDirty.current = true;
+        setExternalRevision(v => v + 1);
+    }), [tab.connectionId, tab.id]);
     useEffect(() => () => {
         const id = pending.current;
         pending.current = null;
@@ -72,6 +81,13 @@ export default function TableDataWorkspace({ tab, connected, onDataChanged, onIn
         if (connected && !busy && (result || error)) onInitialDataReady?.();
     }, [connected, busy, result, error, onInitialDataReady]);
     const draft = getTableDraft(tab.id);
+    useEffect(() => {
+        if (externalRevision === appliedRevision.current || !connected || busy || saving || inserting || draft || uncertainTables.has(tab.id) || pending.current) return;
+        appliedRevision.current = externalRevision;
+        const refreshMetadata = schemaDirty.current;
+        schemaDirty.current = false;
+        void load(result?.page ?? 1, result?.limit ?? 1000, true, refreshMetadata);
+    }, [externalRevision, connected, busy, saving, inserting, draft, result]);
     function edit(row: QueryCell[], col: number, value: QueryCell): string | void {
         if (!connected || inserting || uncertainTables.has(tab.id) || savingTables.has(tab.id) || busy || !result || !metadata?.primaryKey.length) return 'Editing unavailable.';
         const index = result.rows.indexOf(row), name = result.columns[col]?.name;
@@ -162,6 +178,7 @@ export default function TableDataWorkspace({ tab, connected, onDataChanged, onIn
         {inserting && metadata && <div className="df-insert-form"><strong>New row · staged only</strong>{metadata.columns.filter(c=>!c.generated&&!c.autoIncrement).map(c=>{const cell=Object.prototype.hasOwnProperty.call(newValues,c.name)?newValues[c.name]:undefined;return <label key={c.name}>{c.name} · {c.dataType}<Input size="compact" disabled={cell?.kind==='null'} value={cell?.kind==='text'?cell.value:''} placeholder="Default / omitted" onChange={e=>setNewValues(v=>({...v,[c.name]:{kind:'text',value:e.target.value}}))}/><Button size="compact" variant="outline" onClick={()=>setNewValues(v=>{const n={...v};delete n[c.name];return n;})}>Default</Button>{c.nullable&&<Button size="compact" variant="outline" onClick={()=>setNewValues(v=>({...v,[c.name]:{kind:'null'}}))}>NULL</Button>}</label>})}<div><Button size="compact" variant="outline" onClick={insert}>Stage row</Button> <Button size="compact" variant="outline" onClick={()=>setInserting(false)}>Cancel</Button></div></div>}
         {draft && showChanges && <PendingChanges draft={draft} busy={busy || saving || uncertainTables.has(tab.id)} onChange={applyDraft} onClose={()=>setShowChanges(false)}/>}
         {uncertainTables.has(tab.id) && <div role="alert" className="df-table-data-message">Transaction outcome unknown. Verify database records before discarding local changes. Editing and saving are locked.</div>}
+        {draft && externalRevision !== appliedRevision.current && <div role="status" className="df-table-data-message">Database changes detected. Refresh deferred until staged edits are saved or discarded.</div>}
         {draft && <div className="df-table-data-message">Staged changes only. Undo or discard all changes to unlock pagination. Save to commit.</div>}
         {notice && <div role="status" className="df-table-data-message">{notice}</div>}
         {saving && <div role="status" className="df-table-data-message">Saving transaction…</div>}
