@@ -1,3 +1,4 @@
+import { useLayoutDimension } from "../../hooks/useLayoutDimension";
 import { matchEditorAction } from '../../commands/editor-shortcuts';
 import { confirmAction } from '../../components/ui/action-dialog';
 import { planRecovery } from '../guardian/recovery-plan';
@@ -63,7 +64,7 @@ export default function QueryExecutionWorkspace({ tab, connected, preferences, o
     }, [mounted, tab.id, tab.connectionId, tab.database, connected]);
     const [hasSelection, setHasSelection] = useState(false);
     const [maximized,setMaximized] = useState(false);
-    const [split, setSplit] = useState(45);
+    const [split, setSplit] = useLayoutDimension("query-result-percent", 45, 20, 75);
     const panes = useRef<HTMLDivElement>(null);
     const resize = (value: number) => setSplit(Math.max(20, Math.min(75, value)));
     const state = runs.states[tab.id];
@@ -255,7 +256,7 @@ export default function QueryExecutionWorkspace({ tab, connected, preferences, o
             selectionListener.current = ed.onDidChangeCursorSelection(e => setHasSelection(!e.selection.isEmpty()));
             setHasSelection(!(ed.getSelection()?.isEmpty() ?? true));
         }}/>
-        {state && <><div className="df-result-splitter" role="separator" aria-label="Resize query results" aria-orientation="horizontal" aria-valuemin={20} aria-valuemax={75} aria-valuenow={split} tabIndex={0} onPointerDown={e => e.currentTarget.setPointerCapture(e.pointerId)} onPointerMove={e => {if (e.currentTarget.hasPointerCapture(e.pointerId) && panes.current) {const rect = panes.current.getBoundingClientRect(); if (rect.height) resize((rect.bottom - e.clientY) / rect.height * 100);}}} onKeyDown={e => {if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {e.preventDefault(); resize(split + (e.key === 'ArrowUp' ? 5 : -5));}}}/>
+        {state && <><div className="df-result-splitter" role="separator" aria-label="Resize query results" aria-orientation="horizontal" aria-valuemin={20} aria-valuemax={75} aria-valuenow={split} onDoubleClick={()=>resize(45)} tabIndex={0} onPointerDown={e => e.currentTarget.setPointerCapture(e.pointerId)} onPointerMove={e => {if (e.currentTarget.hasPointerCapture(e.pointerId) && panes.current) {const rect = panes.current.getBoundingClientRect(); if (rect.height) resize((rect.bottom - e.clientY) / rect.height * 100);}}} onKeyDown={e => {if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {e.preventDefault(); resize(split + (e.key === 'ArrowUp' ? 5 : -5));}}}/>
         <div className="df-execution-output" style={{flexBasis: `${split}%`}}>
             {state.script && <div className="df-script-results" role="group" aria-label="Statement results">{state.script.map((item,i)=><button type="button" key={i} disabled={busy} aria-pressed={resultIndex===i || (resultIndex===-1 && i===state.script!.length-1)} onClick={()=>setResultIndex(i)}>Statement {i+1} · {item.status}</button>)}{busy && <span>Executing statement {state.script.length+1}…</span>}</div>}
             <QueryResultPanel key={`${tab.id}-${resultIndex}`} state={shown ?? state} onPage={(page,limit,count)=>{if(canRun && state.input && state.result?.page && state.input.connectionId===tab.connectionId && state.input.database===tab.database) void runs.run(tab.id,{...state.input,page,limit,count});}} pageDisabled={!!state.script || !canRun || state.input?.connectionId!==tab.connectionId || state.input?.database!==tab.database} maximized={maximized} onToggleMaximize={()=>setMaximized(v=>!v)}/>
