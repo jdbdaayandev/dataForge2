@@ -279,3 +279,55 @@ mod table_privilege_tests {
   assert!(table_statement("'demo'@'localhost'", "my_db", "my_table", "SUPER", true).is_err());
  }
 }
+
+fn column_statement(account: &str, schema: &str, table: &str, column: &str, privilege: &str, grant: bool) -> Result<String, String> {
+    // Restrict names until wildcard escaping and partial-revoke modes are tested.
+    if schema.is_empty() || schema.len() > 64 || !schema.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') { return Err("Use a database name containing only ASCII letters, digits, underscores or hyphens in this version.".into()); }
+    if ["mysql", "information_schema", "performance_schema", "sys"].iter().any(|v| schema.eq_ignore_ascii_case(v)) { return Err("System database privilege editing is disabled.".into()); }
+    if table.is_empty() || table.len() > 64 || !table.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') { return Err("Unsupported table name.".into()); }
+    if column.is_empty() || column.len() > 64 || !column.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') { return Err("Unsupported column name.".into()); }
+    if !["SELECT","INSERT","UPDATE","REFERENCES"].contains(&privilege) { return Err("Unsupported column privilege.".into()); }
+    Ok(if grant { format!("GRANT {} (`{}`) ON `{}`.`{}` TO {}", privilege, column, schema, table, account) } else { format!("REVOKE {} (`{}`) ON `{}`.`{}` FROM {}", privilege, column, schema, table, account) })
+}
+#[tauri::command]
+pub async fn database_change_column_privilege(window: tauri::WebviewWindow, connection_id: String, user: String, host: String, schema: String, table: String, column: String, privilege: String, grant: bool, confirmed: bool) -> Result<(), String> {
+    if window.label() != "main" || !confirmed { return Err("Explicit confirmation is required.".into()); }
+    let account = account_literal(&user, &host)?;
+    let sql = column_statement(&account, &schema, &table, &column, &privilege, grant)?;
+    let pool = pool::get(&connection_id).await?;
+    tokio::time::timeout(Duration::from_secs(30), async {
+        let mut conn = pool.acquire().await.map_err(|_| "Cannot acquire database connection.".to_string())?;
+        let current: String = sqlx::query_scalar("SELECT CURRENT_USER()").fetch_one(&mut *conn).await.map_err(|_| "Cannot verify authenticated account.".to_string())?;
+        protect_current(&current, &user, &host).map_err(|_| "Cannot edit the authenticated account's privileges.".to_string())?;
+        // Require account visibility and existence before GRANT (legacy servers can implicitly create accounts).
+        let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM mysql.user WHERE BINARY User = BINARY ? AND LOWER(Host) = LOWER(?)").bind(&user).bind(&host).fetch_one(&mut *conn).await.map_err(|_| "Cannot verify target account; access to mysql.user is required.".to_string())?;
+        if exists != 1 { return Err("Target account no longer exists or is ambiguous.".into()); }
+        let schema_exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE BINARY SCHEMA_NAME = BINARY ?").bind(&schema).fetch_one(&mut *conn).await.map_err(|_| "Cannot verify database visibility.".to_string())?;
+        if schema_exists != 1 { return Err("Database does not exist or is not visible.".into()); }
+        let table_exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM information_schema.TABLES WHERE BINARY TABLE_SCHEMA = BINARY ? AND BINARY TABLE_NAME = BINARY ?").bind(&schema).bind(&table).fetch_one(&mut *conn).await.map_err(|_| "Cannot verify table visibility.".to_string())?;
+        if table_exists != 1 { return Err("Table does not exist or is not visible.".into()); }
+        let column_exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE BINARY TABLE_SCHEMA = BINARY ? AND BINARY TABLE_NAME = BINARY ? AND BINARY COLUMN_NAME = BINARY ?").bind(&schema).bind(&table).bind(&column).fetch_one(&mut *conn).await.map_err(|_| "Cannot verify column visibility.".to_string())?;
+        if column_exists != 1 { return Err("Column does not exist or is not visible.".into()); }
+        if grant {
+            let (version, mode): (String, String) = sqlx::query_as("SELECT VERSION(), @@SESSION.sql_mode").fetch_one(&mut *conn).await.map_err(|_| "Cannot verify server grant safety.".to_string())?;
+            let modern_mysql = !version.to_ascii_lowercase().contains("mariadb") && version.split('.').next().and_then(|v| v.parse::<u32>().ok()).is_some_and(|v| v >= 8);
+            if !modern_mysql && !mode.split(',').any(|v| v.eq_ignore_ascii_case("NO_AUTO_CREATE_USER")) { return Err("Legacy GRANT requires NO_AUTO_CREATE_USER in the session SQL mode. Ask your DBA to configure it before reconnecting.".into()); }
+        }
+        (&mut *conn).execute(sql.as_str()).await.map(|_| ()).map_err(|_| "Privilege change not confirmed. Check server permissions and refresh before retrying.".to_string())
+    }).await.map_err(|_| "Privilege change timed out; outcome unknown. Refresh before retrying.".to_string())?
+}
+
+
+
+#[cfg(test)]
+mod column_privilege_tests {
+ use super::*;
+ #[test] fn exact_column_scope() {
+  let a = "'demo'@'localhost'";
+  assert_eq!(column_statement(a,"my_db","users","email","SELECT",true).unwrap(), "GRANT SELECT (`email`) ON `my_db`.`users` TO 'demo'@'localhost'");
+  assert_eq!(column_statement(a,"my_db","users","email","UPDATE",false).unwrap(), "REVOKE UPDATE (`email`) ON `my_db`.`users` FROM 'demo'@'localhost'");
+  for name in ["*", "a%b", "a`b", "", "a,b"] { assert!(column_statement(a,"my_db","users",name,"SELECT",true).is_err()); }
+  assert!(column_statement(a,"mysql","user","Host","SELECT",true).is_err());
+  assert!(column_statement(a,"my_db","users","email","DELETE",true).is_err());
+ }
+}
