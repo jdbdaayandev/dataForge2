@@ -1,5 +1,5 @@
 import { editorActions, loadEditorBindings, saveEditorBindings, defaultEditorBindings, type EditorBindings } from './editor-shortcuts';
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { commands, matchesShortcut, type CommandId, type CommandHandlers } from './registry';
 import { Dialog, Button } from '../components/ui';
 import './shortcuts.css';
@@ -31,9 +31,24 @@ export function CommandProvider({handlers, modalOpen, children}: {handlers: Comm
     catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
     finally { lock.current = null; setBusy(null); }
   };
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const blocked = () => modalOpen || shortcutOpen || !!document.querySelector('dialog[open], [aria-modal="true"]:not(.monaco-editor *)');
+    const reserved = (id: CommandId) => {
+      if (!blocked() && !lock.current && available[id]) void execute(id);
+    };
+    const editorCommand = (event: Event) => {
+      const id = (event as CustomEvent<unknown>).detail;
+      if (id === 'help.shortcuts' || id === 'command.palette') reserved(id);
+    };
     const keydown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || modalOpen || shortcutOpen || document.querySelector('dialog[open], [aria-modal="true"]')) return;
+      if (event.isComposing || event.keyCode === 229) return;
+      const reservedId = matchesShortcut(event, 'F1') ? 'help.shortcuts' : matchesShortcut(event, 'Ctrl+Shift+P') ? 'command.palette' : null;
+      if (reservedId) {
+        event.preventDefault(); event.stopImmediatePropagation();
+        if (!event.repeat) reserved(reservedId);
+        return;
+      }
+      if (event.defaultPrevented || blocked()) return;
       const command = commands.find(item => item.shortcut && matchesShortcut(event, item.shortcut));
       if (!command) return;
       const target = event.target;
@@ -44,7 +59,8 @@ export function CommandProvider({handlers, modalOpen, children}: {handlers: Comm
       if (!event.repeat && !lock.current && available[command.id]) void execute(command.id);
     };
     window.addEventListener('keydown', keydown, true);
-    return () => window.removeEventListener('keydown', keydown, true);
+    window.addEventListener('hexora:editor-app-command', editorCommand);
+    return () => { window.removeEventListener('keydown', keydown, true); window.removeEventListener('hexora:editor-app-command', editorCommand); };
   });
   const close = () => setShortcutOpen(false);
   const visible = commands.filter(c => c.shortcut && `${c.label} ${c.shortcut}`.toLowerCase().includes(filter.trim().toLowerCase()));

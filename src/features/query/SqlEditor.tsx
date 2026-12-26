@@ -26,6 +26,10 @@ export default function SqlEditor({ tabId, value, onChange, preferences, onMount
             keepCurrentModel={false}
             path={`inmemory://dataforge/query/${encodeURIComponent(tabId)}.sql`}
             onMount={(ed, monaco) => {
+                // Fallback for Monaco's own keybinding dispatcher.
+                const appCommand = (id: string) => window.dispatchEvent(new CustomEvent('hexora:editor-app-command', { detail: id }));
+                ed.addCommand(monaco.KeyCode.F1, () => { appCommand('help.shortcuts'); });
+                ed.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyP, () => { appCommand('command.palette'); });
                 const clearing = ed.onDidChangeModelContent(() => {
                     if (!ed.getValue().trim()) {
                         ed.trigger('dataforge-clear', 'hideSuggestWidget', null);
