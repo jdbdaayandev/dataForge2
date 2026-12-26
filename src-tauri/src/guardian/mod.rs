@@ -181,7 +181,7 @@ fn analyze(sql: &str) -> Assessment {
         reasons.push(format!("Statement {} ({}): {}", i+1, k, reason));
     }
     if kinds.len() > 1 { reasons.push("Multiple statement segments detected; compound SQL bodies are not parsed.".into()); }
-    Assessment { risk, score: score(risk), statement_kind: if kinds.len() == 1 { kinds[0][0].clone() } else { "MULTIPLE".into() }, requires_confirmation: !(kinds.len() == 1 && simple_select(&kinds[0])), reasons, analysis_complete: false }
+    Assessment { risk, score: score(risk), statement_kind: if kinds.len() == 1 { kinds[0][0].clone() } else { "MULTIPLE".into() }, requires_confirmation: risk != RiskLevel::Low || !kinds.iter().all(|t| simple_select(t)), reasons, analysis_complete: false }
 }
 fn unknown(reason: &str) -> Assessment {
     Assessment { risk: RiskLevel::Unknown, score: score(RiskLevel::Unknown), statement_kind: "UNKNOWN".into(), requires_confirmation: true, reasons: vec![reason.into()], analysis_complete: false }
@@ -232,7 +232,19 @@ mod tests {
             assert!(a.requires_confirmation);
         }
     }
-    #[test] fn uncertain_reads() { for sql in ["SELECT f() FROM t", "SELECT * FROM t FOR UPDATE", "SELECT @x:=1", "SELECT * FROM t; SELECT 1", "SELECT * FROM t WHERE id=f()", "SELECT * FROM t WHERE id=1 FOR UPDATE", "SELECT * FROM t WHERE id=1 OR f()", "SELECT * FROM t INTO OUTFILE 'x'", "SELECT * FROM t /*! LIMIT 1 */"] { assert!(analyze(sql).requires_confirmation, "{}",sql); } }
+    #[test] fn multiple_simple_reads() {
+        for sql in ["SELECT * FROM benchmark_records LIMIT 1000; SELECT * FROM benchmark_records LIMIT 10000; SELECT * FROM benchmark_records LIMIT 100000;", "SELECT * FROM t; SELECT 1", "SELECT * FROM t WHERE id > 1000; SELECT SLEEP(1)"] {
+            let a = analyze(sql);
+            assert_eq!(a.risk, RiskLevel::Low);
+            assert!(!a.requires_confirmation, "{}", sql);
+        }
+    }
+    #[test] fn multiple_reads_with_unsafe_statement() {
+        for sql in ["SELECT 1; DROP TABLE t", "SELECT 1; SELECT f()", "SELECT 1; SELECT * FROM t FOR UPDATE", "SELECT 1; SHOW TABLES", "SELECT 1; SELECT 1 INTO OUTFILE 'x'"] {
+            assert!(analyze(sql).requires_confirmation, "{}", sql);
+        }
+    }
+    #[test] fn uncertain_reads() { for sql in ["SELECT f() FROM t", "SELECT * FROM t FOR UPDATE", "SELECT @x:=1", "SELECT * FROM t WHERE id=f()", "SELECT * FROM t WHERE id=1 FOR UPDATE", "SELECT * FROM t WHERE id=1 OR f()", "SELECT * FROM t INTO OUTFILE 'x'", "SELECT * FROM t /*! LIMIT 1 */"] { assert!(analyze(sql).requires_confirmation, "{}",sql); } }
     #[test] fn empty_rejected() { assert!(guardian_analyze(AnalysisInput { sql: " ".into() }).is_err()); }
 }
 
