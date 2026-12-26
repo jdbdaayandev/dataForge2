@@ -17,6 +17,9 @@ export interface ObjectTab extends ObjectIdentity { id: string; kind: 'object'; 
 export type WorkspaceTab = QueryTab | ObjectTab;
 interface WorkspaceState { tabs: WorkspaceTab[]; active: string }
 
+const objectKinds = new Set<ObjectKind>(['Tables', 'Views', 'Procedures', 'Functions', 'Triggers', 'Events']);
+const objectId = (object: ObjectIdentity) => `object:${JSON.stringify([object.connectionId, object.database, object.objectKind, object.name])}`;
+
 const WORKSPACE_KEY = 'dataforge.workspace.v1';
 
 
@@ -32,8 +35,10 @@ export function restoreWorkspace(connectionIds: readonly string[]): WorkspaceSta
     for (const t of saved.tabs) {
       if (!t || typeof t.id !== 'string' || typeof t.title !== 'string' || seen.has(t.id)) continue;
       if (t.connectionId !== null && (typeof t.connectionId !== 'string' || !connectionIds.includes(t.connectionId))) continue;
-      if (t.kind === 'query' && /^query-[1-9]\d*$/.test(t.id) && Number.isSafeInteger(Number(t.id.slice(6))) && Number(t.id.slice(6)) < Number.MAX_SAFE_INTEGER - 1 && typeof t.sql === 'string' && t.sql.trim() && (t.database === null || typeof t.database === 'string')) {
+      if (t.kind === 'query' && /^query-[1-9]\d*$/.test(t.id) && Number.isSafeInteger(Number(t.id.slice(6))) && Number(t.id.slice(6)) < Number.MAX_SAFE_INTEGER - 1 && typeof t.sql === 'string' && (t.database === null || typeof t.database === 'string')) {
         tabs.push({ id: t.id, kind: 'query', title: t.title, sql: t.sql, connectionId: t.connectionId, database: t.database });
+      } else if (t.kind === 'object' && typeof t.connectionId === 'string' && typeof t.database === 'string' && t.database.length > 0 && typeof t.name === 'string' && t.name.length > 0 && objectKinds.has(t.objectKind) && t.id === objectId(t)) {
+        tabs.push({ id: t.id, kind: 'object', title: t.name, connectionId: t.connectionId, database: t.database, objectKind: t.objectKind, name: t.name });
       } else continue;
       seen.add(t.id);
     }
@@ -57,7 +62,7 @@ export function useWorkspace(connectionIds: readonly string[]) {
   const counter = useRef(state.tabs.reduce((max, t) => t.kind === 'query' ? Math.max(max, Number(t.id.slice(6))) : max, 0));
   useEffect(() => {
     try {
-      localStorage.setItem(WORKSPACE_KEY, JSON.stringify({ version: 1, ...state, tabs: state.tabs.filter(t => t.kind === "query" && t.sql.trim()) }));
+      localStorage.setItem(WORKSPACE_KEY, JSON.stringify({ version: 1, ...state, tabs: state.tabs }));
       setPersistenceError('');
     } catch {
       setPersistenceError('Workspace could not be saved locally. Keep a separate copy of important SQL drafts.');
@@ -75,7 +80,7 @@ export function useWorkspace(connectionIds: readonly string[]) {
     setState(s => ({ tabs: [...s.tabs, tab], active: tab.id }));
   };
   const openObject = (object: ObjectIdentity) => {
-    const id = `object:${JSON.stringify([object.connectionId, object.database, object.objectKind, object.name])}`;
+    const id = objectId(object);
     setState(s => s.tabs.some(t => t.id === id) ? { ...s, active: id } : { tabs: [...s.tabs, { ...object, id, kind: 'object', title: object.name }], active: id });
   };
   const updateSql = (id: string, sql: string) => setState(s => ({ ...s, tabs: s.tabs.map(t => t.id === id && t.kind === "query" ? { ...t, sql } : t) }));
@@ -109,7 +114,8 @@ export function useWorkspace(connectionIds: readonly string[]) {
   });
   const closeDatabaseObjects = (connectionId: string, database: string) => closeMatching(t => t.connectionId === connectionId && t.database === database && t.kind === 'object' && !hasTableDraft(t.id));
   // Keep query editors alive during authentication, disconnects and reconnects.
-  const closeOfflineTabs = (ids: string[]) => closeMatching(t => !!t.connectionId && ids.includes(t.connectionId) && t.kind === 'object' && !hasTableDraft(t.id));
+  // Offline tabs are retained as placeholders; reconnect explicitly through Explorer.
+  const closeOfflineTabs = (_ids: string[]) => { /* preserve workspace identity across disconnects */ };
   const removeConnectionTabs = (connectionId: string) => { state.tabs.filter(t => t.connectionId === connectionId).forEach(t => discardTableDraft(t.id)); closeMatching(t => t.connectionId === connectionId); };
   const nextTab = () => setState(s => {
     const ids = ['home', ...s.tabs.map(t => t.id)];
