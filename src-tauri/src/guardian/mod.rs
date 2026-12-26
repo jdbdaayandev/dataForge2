@@ -128,7 +128,7 @@ fn safe_function(s: &str) -> bool {
         "ROUND" | "ABS" | "CEIL" | "CEILING" | "FLOOR" | "MOD" |
         "NULLIF" | "IFNULL" | "COALESCE" | "IF" | "CONCAT" | "LENGTH" |
         "CHAR_LENGTH" | "TRIM" | "LOWER" | "UPPER" | "NOW" | "CURDATE" |
-        "DATE" | "YEAR" | "MONTH" | "DAY" | "DATABASE" | "VERSION" | "CURRENT_USER")
+        "DATE" | "YEAR" | "MONTH" | "DAY" | "DATABASE" | "VERSION" | "CURRENT_USER" | "USER" | "SESSION_USER" | "SYSTEM_USER" | "HEX" | "UNHEX")
 }
 fn number(s: &str) -> bool { !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit()) }
 fn name(s: &str) -> bool {
@@ -142,6 +142,9 @@ impl<'a> ReadParser<'a> {
     fn eat(&mut self, s: &str) -> bool { if self.peek() == s { self.i += 1; true } else { false } }
     fn ident(&mut self) -> bool { if name(self.peek()) { self.i += 1; true } else { false } }
     fn qualified(&mut self) -> bool { self.ident() && (!self.eat(".") || self.ident()) }
+    fn charset(&mut self) -> bool {
+        if matches!(self.peek(), "UTF8" | "UTF8MB3" | "UTF8MB4" | "LATIN1" | "ASCII" | "BINARY") { self.i += 1; true } else { false }
+    }
     fn atom(&mut self, depth: usize) -> bool {
         if depth > 32 { return false; }
         if self.eat("(") { return self.expr(depth+1) && self.eat(")"); }
@@ -151,6 +154,18 @@ impl<'a> ReadParser<'a> {
             return true;
         }
         if self.eat("<QUOTED>") { return true; }
+        if matches!(self.peek(), "CAST" | "CONVERT") && self.t.get(self.i+1).map(String::as_str) == Some("(") {
+            let cast = self.peek() == "CAST";
+            self.i += 2;
+            if !self.expr(depth+1) { return false; }
+            if cast {
+                if !self.eat("AS") || !matches!(self.peek(), "CHAR" | "SIGNED" | "UNSIGNED" | "DATE" | "DATETIME" | "TIME" | "BINARY") { return false; }
+                let char_type = self.peek() == "CHAR";
+                self.i += 1;
+                if char_type && self.eat("CHARACTER") { if !self.eat("SET") || !self.charset() { return false; } }
+            } else if !self.eat("USING") || !self.charset() { return false; }
+            return self.eat(")");
+        }
         if safe_function(self.peek()) && self.t.get(self.i+1).map(String::as_str) == Some("(") {
             let count = self.peek() == "COUNT";
             self.i += 2;
@@ -197,6 +212,14 @@ fn simple_select(t: &[String]) -> bool {
         if p.eat("WHERE") {
             if !p.predicate() { return false; }
             while p.eat("AND") { if !p.predicate() { return false; } }
+        }
+        if p.eat("ORDER") {
+            if !p.eat("BY") { return false; }
+            loop {
+                if !p.qualified() { return false; }
+                if !p.eat("ASC") { p.eat("DESC"); }
+                if !p.eat(",") { break; }
+            }
         }
         if p.eat("LIMIT") { if !number(p.peek()) { return false; } p.i += 1; }
     }
@@ -333,5 +356,16 @@ mod safe_function_tests {
     }
     #[test] fn unsafe_nested() {
         for sql in ["SELECT ROUND(f(), 2)", "SELECT db.ROUND(1)", "SELECT `ROUND`(1)", "SELECT ROUND(GET_LOCK('x',1),2)", "SELECT ROUND(SLEEP(1),2)", "SELECT ROUND(1) INTO @x", "SELECT ROUND(1) FROM t FOR UPDATE", "SELECT ROUND(1) FROM t WHERE id=1 AND f()=1", "SELECT /*+ SET_VAR(sort_buffer_size=1000000) */ 1", "SELECT ROUND(1); DROP TABLE t", "SELECT ROUND(1) INTO OUTFILE 'x'"] { assert!(analyze(sql).requires_confirmation, "{}", sql); }
+    }
+}
+
+#[cfg(test)]
+mod account_metadata_tests {
+    use super::*;
+    #[test] fn account_reads() {
+        for sql in ["SELECT USER(), CURRENT_USER()", "SELECT User, Host FROM mysql.user ORDER BY User, Host", "SELECT CONVERT(User USING utf8mb4) AS username, CONVERT(Host USING utf8mb4) AS host FROM mysql.user ORDER BY User, Host", "SELECT CAST(User AS CHAR CHARACTER SET utf8mb4) AS User FROM mysql.user"] { assert_eq!(analyze(sql).risk, RiskLevel::Low, "{}", sql); }
+    }
+    #[test] fn unsafe_reads_still_require_confirmation() {
+        for sql in ["SELECT CONVERT(custom() USING utf8mb4)", "SELECT CAST(custom() AS CHAR)", "SELECT USER() INTO OUTFILE 'x'", "SELECT USER() FROM t ORDER BY custom()", "SELECT USER() FROM t FOR UPDATE"] { assert!(analyze(sql).requires_confirmation, "{}", sql); }
     }
 }

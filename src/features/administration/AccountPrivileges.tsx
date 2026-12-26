@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
-import { RefreshCw, Shield } from 'lucide-react';
-import { Button, Dialog, Input } from '../../components/ui';
+import { RefreshCw, Shield, Pencil, List, Check, X } from 'lucide-react';
+import { Button, Checkbox, Dialog, Input, IconButton } from '../../components/ui';
 import { EmptyState, Feedback } from '../../components/ui/Feedback';
 import './account-privileges.css';
 
@@ -13,6 +13,23 @@ export default function AccountPrivileges({connectionId,account,onClose}:Props){
  const [error,setError]=useState('');
  const [search,setSearch]=useState('');
  const [revision,setRevision]=useState(0);
+ const [editing,setEditing]=useState(false);
+ const [scope,setScope]=useState<"global"|"database">("global");
+ const [schema,setSchema]=useState("");
+ const validSchema=/^[A-Za-z0-9-]{1,64}$/.test(schema)&&!["mysql","information_schema","performance_schema","sys"].includes(schema.toLowerCase());
+ const [choice,setChoice]=useState<{privilege:string;grant:boolean}|null>(null);
+ const [busy,setBusy]=useState(false);
+ const [notice,setNotice]=useState('');
+ const editable=['SELECT','INSERT','UPDATE','DELETE','CREATE','DROP','ALTER','INDEX','CREATE VIEW','SHOW VIEW','TRIGGER','EXECUTE','CREATE ROUTINE','ALTER ROUTINE','CREATE TEMPORARY TABLES','LOCK TABLES','REFERENCES','EVENT'];
+ const granted=new Set(rows.filter(r=>scope==='global'?r.scope==='Global':r.scope==='Database'&&r.schema===schema).map(r=>r.privilege));
+ async function apply(){
+  if(!choice||busy||loading||error||(scope==='database'&&!validSchema))return;
+  setBusy(true);setNotice('');
+  try {await invoke(scope==='global'?'database_change_global_privilege':'database_change_schema_privilege',{connectionId,user:account.user,host:account.host,...choice,...(scope==='database'?{schema}:{}),confirmed:true});setNotice('Change submitted successfully. Review refreshed privileges.');}
+  catch(e){setNotice(typeof e==='string'?e:'Outcome unknown. Review refreshed privileges before retrying.');}
+  finally{setChoice(null);setLoading(true);setRevision(v=>v+1);setBusy(false);}
+ }
+
  useEffect(()=>{
   let active=true;
   setLoading(true);setError('');setRows([]);
@@ -20,13 +37,22 @@ export default function AccountPrivileges({connectionId,account,onClose}:Props){
   return ()=>{active=false;};
  },[connectionId,account.user,account.host,revision]);
  const visible=rows.filter(row=>Object.values(row).join(' ').toLowerCase().includes(search.trim().toLowerCase()));
- return <Dialog open title="Account privileges" icon={<Shield/>} onClose={onClose} footer={<Button onClick={onClose}>Close</Button>}>
+ return <Dialog open size="compact" title="Account privileges" icon={<Shield/>} onClose={()=>{if(!busy)onClose();}} footer={<Button disabled={busy} onClick={onClose}>Close</Button>}>
   <section className="hex-account-privileges" aria-busy={loading}>
    <strong>{account.user}@{account.host}</strong>
-   <Feedback tone="info">Read-only direct grants visible to the connected account. Roles, routine privileges and effective permissions may not be represented.</Feedback>
-   <div className="hex-privilege-toolbar"><Input aria-label="Search privileges" placeholder="Search privileges" value={search} onChange={e=>setSearch(e.target.value)}/><Button size="compact" disabled={loading} onClick={()=>setRevision(v=>v+1)}><RefreshCw size={14}/>Refresh</Button></div>
+   <p className="hex-privilege-hint">Direct grants only. Roles, routine privileges and effective permissions may not be represented.</p>
+   <div className="hex-privilege-toolbar"><Button size="compact" disabled={busy||loading||!!error} onClick={()=>{setEditing(v=>!v);setChoice(null);}}>{editing?<List size={14}/>:<Pencil size={14}/>} {editing?'Inspect privileges':'Edit privileges'}</Button></div>
+   {notice&&<Feedback tone="info">{notice}</Feedback>}
+   {editing&&!loading&&!error&&<>
+    <div className="hex-privilege-toolbar"><Button disabled={busy} variant={scope==='global'?'primary':'outline'} onClick={()=>{setScope('global');setChoice(null);}}>Global</Button><Button disabled={busy} variant={scope==='database'?'primary':'outline'} onClick={()=>{setScope('database');setChoice(null);}}>Database</Button></div>
+    {scope==='database'&&<Input aria-label="Database name" placeholder="Database name" value={schema} disabled={busy} onChange={e=>{setSchema(e.target.value);setChoice(null);}}/>}
+    <Feedback tone="info">{scope==='global'?'Global permissions affect every database.':'Enter an existing database name (letters, digits or hyphens only). System databases are excluded.'} Unchecked means no visible direct grant, not necessarily denied. One change at a time.</Feedback>
+    <div className="hex-global-options">{editable.map(privilege=><Checkbox key={privilege} label={privilege} checked={choice?.privilege===privilege?choice.grant:granted.has(privilege)} disabled={busy||(scope==='database'&&!validSchema)} onChange={e=>setChoice(e.target.checked===granted.has(privilege)?null:{privilege,grant:e.target.checked})}/>)}</div>
+    {choice&&<><Feedback tone="info">Confirm {choice.grant?'GRANT':'REVOKE'} {choice.privilege} ON {scope==='global'?'*.*':`${schema}.*`} for {account.user}@{account.host}.</Feedback><div className="hex-privilege-toolbar"><Button disabled={busy} onClick={()=>setChoice(null)}>Discard</Button><Button variant="primary" disabled={busy} onClick={()=>void apply()}>{busy?'Applying…':'Confirm change'}</Button></div></>}
+   </>}
+   <div className="hex-privilege-toolbar"><Input aria-label="Search privileges" placeholder="Search privileges" value={search} onChange={e=>setSearch(e.target.value)}/><IconButton label="Refresh privileges" disabled={loading||busy} onClick={()=>{setChoice(null);setRevision(v=>v+1);}}><RefreshCw size={14}/></IconButton></div>
    <div className="hex-privilege-grid">
-    {loading?<EmptyState loading title="Loading privileges…"/>:error?<EmptyState tone="error" title="Unable to inspect privileges" description={error} onRetry={()=>setRevision(v=>v+1)}/>:!visible.length?<EmptyState title={rows.length?'No matching privileges':'No visible privileges'} description={rows.length?'Try a different search.':'This does not prove the account has no permissions.'} action={rows.length?<Button size="compact" onClick={()=>setSearch('')}>Clear search</Button>:undefined}/>:<table><thead><tr>{['Scope','Object','Privilege','Grantable'].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead><tbody>{visible.map((row,i)=><tr key={i}><td>{row.scope}</td><td>{[row.schema,row.table,row.column].filter(v=>v!==null).join('.')||'All objects'}</td><td>{row.privilege}</td><td>{row.grantable}</td></tr>)}</tbody></table>}
+    {loading?<EmptyState loading title="Loading privileges…"/>:error?<EmptyState tone="error" title="Unable to inspect privileges" description={error} onRetry={()=>setRevision(v=>v+1)}/>:!visible.length?<EmptyState title={rows.length?'No matching privileges':'No visible privileges'} description={rows.length?'Try a different search.':'This does not prove the account has no permissions.'} action={rows.length?<Button size="compact" onClick={()=>setSearch('')}>Clear search</Button>:undefined}/>:<table><thead><tr>{['Scope','Object','Privilege','Grantable'].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead><tbody>{visible.map((row,i)=><tr key={i}><td>{row.scope}</td><td>{[row.schema,row.table,row.column].filter(v=>v!==null).join('.')||'All objects'}</td><td>{row.privilege}</td><td><span className="hex-privilege-grantable">{row.grantable==='YES'?<Check size={13}/>:<X size={13}/>} {row.grantable}</span></td></tr>)}</tbody></table>}
    </div>
    <footer role="status">{loading?'Loading…':error?'Inspection unavailable':`${visible.length} of ${rows.length} visible privileges`}</footer>
   </section>

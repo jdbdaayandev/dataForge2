@@ -151,3 +151,84 @@ pub async fn database_account_privileges(window: tauri::WebviewWindow, connectio
     if rows.len() > 10000 { return Err("Privilege inventory exceeds 10,000 entries; inspection is incomplete.".into()); }
     Ok(rows.into_iter().map(|(scope,schema,table,column,privilege,grantable)| AccountPrivilege {scope,schema,table,column,privilege,grantable}).collect())
 }
+
+// Only static, cross-version global privileges are editable in this phase.
+const GLOBAL_EDITABLE: &[&str] = &["SELECT", "INSERT", "UPDATE", "DELETE", "CREATE", "DROP", "ALTER", "INDEX", "CREATE VIEW", "SHOW VIEW", "TRIGGER", "EXECUTE", "CREATE ROUTINE", "ALTER ROUTINE", "CREATE TEMPORARY TABLES", "LOCK TABLES", "REFERENCES", "EVENT"];
+
+fn global_statement(account: &str, privilege: &str, grant: bool) -> Result<String, String> {
+    if !GLOBAL_EDITABLE.contains(&privilege) { return Err("Unsupported global privilege.".into()); }
+    Ok(if grant { format!("GRANT {} ON *.* TO {}", privilege, account) } else { format!("REVOKE {} ON *.* FROM {}", privilege, account) })
+}
+
+#[tauri::command]
+pub async fn database_change_global_privilege(window: tauri::WebviewWindow, connection_id: String, user: String, host: String, privilege: String, grant: bool, confirmed: bool) -> Result<(), String> {
+    if window.label() != "main" || !confirmed { return Err("Explicit confirmation is required.".into()); }
+    let account = account_literal(&user, &host)?;
+    let sql = global_statement(&account, &privilege, grant)?;
+    let pool = pool::get(&connection_id).await?;
+    tokio::time::timeout(Duration::from_secs(30), async {
+        let mut conn = pool.acquire().await.map_err(|_| "Cannot acquire database connection.".to_string())?;
+        let current: String = sqlx::query_scalar("SELECT CURRENT_USER()").fetch_one(&mut *conn).await.map_err(|_| "Cannot verify authenticated account.".to_string())?;
+        protect_current(&current, &user, &host).map_err(|_| "Cannot edit the authenticated account's privileges.".to_string())?;
+        // Require account visibility and existence before GRANT (legacy servers can implicitly create accounts).
+        let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM mysql.user WHERE BINARY User = BINARY ? AND LOWER(Host) = LOWER(?)").bind(&user).bind(&host).fetch_one(&mut *conn).await.map_err(|_| "Cannot verify target account; access to mysql.user is required.".to_string())?;
+        if exists != 1 { return Err("Target account no longer exists or is ambiguous.".into()); }
+        if grant {
+            let (version, mode): (String, String) = sqlx::query_as("SELECT VERSION(), @@SESSION.sql_mode").fetch_one(&mut *conn).await.map_err(|_| "Cannot verify server grant safety.".to_string())?;
+            let modern_mysql = !version.to_ascii_lowercase().contains("mariadb") && version.split('.').next().and_then(|v| v.parse::<u32>().ok()).is_some_and(|v| v >= 8);
+            if !modern_mysql && !mode.split(',').any(|v| v.eq_ignore_ascii_case("NO_AUTO_CREATE_USER")) { return Err("Legacy GRANT requires NO_AUTO_CREATE_USER in the session SQL mode. Ask your DBA to configure it before reconnecting.".into()); }
+        }
+        (&mut *conn).execute(sql.as_str()).await.map(|_| ()).map_err(|_| "Privilege change not confirmed. Check server permissions and refresh before retrying.".to_string())
+    }).await.map_err(|_| "Privilege change timed out; outcome unknown. Refresh before retrying.".to_string())?
+}
+
+#[cfg(test)]
+mod global_privilege_tests {
+    use super::*;
+    #[test] fn allowlist_and_sql() {
+        let account = account_literal("demo", "localhost").unwrap();
+        assert_eq!(global_statement(&account, "SELECT", true).unwrap(), "GRANT SELECT ON *.* TO 'demo'@'localhost'");
+        assert_eq!(global_statement(&account, "SELECT", false).unwrap(), "REVOKE SELECT ON *.* FROM 'demo'@'localhost'");
+        for value in ["ALL", "GRANT OPTION", "SUPER", "SELECT; DROP USER x"] { assert!(global_statement(&account, value, true).is_err()); }
+    }
+}
+
+fn schema_statement(account: &str, schema: &str, privilege: &str, grant: bool) -> Result<String, String> {
+    // Restrict names until wildcard escaping and partial-revoke modes are tested.
+    if schema.is_empty() || schema.len() > 64 || !schema.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') { return Err("Use a database name containing only ASCII letters, digits or hyphens in this version.".into()); }
+    if ["mysql", "information_schema", "performance_schema", "sys"].iter().any(|v| schema.eq_ignore_ascii_case(v)) { return Err("System database privilege editing is disabled.".into()); }
+    if !GLOBAL_EDITABLE.contains(&privilege) { return Err("Unsupported database privilege.".into()); }
+    Ok(if grant { format!("GRANT {} ON `{}`.* TO {}", privilege, schema, account) } else { format!("REVOKE {} ON `{}`.* FROM {}", privilege, schema, account) })
+}
+#[tauri::command]
+pub async fn database_change_schema_privilege(window: tauri::WebviewWindow, connection_id: String, user: String, host: String, schema: String, privilege: String, grant: bool, confirmed: bool) -> Result<(), String> {
+    if window.label() != "main" || !confirmed { return Err("Explicit confirmation is required.".into()); }
+    let account = account_literal(&user, &host)?;
+    let sql = schema_statement(&account, &schema, &privilege, grant)?;
+    let pool = pool::get(&connection_id).await?;
+    tokio::time::timeout(Duration::from_secs(30), async {
+        let mut conn = pool.acquire().await.map_err(|_| "Cannot acquire database connection.".to_string())?;
+        let current: String = sqlx::query_scalar("SELECT CURRENT_USER()").fetch_one(&mut *conn).await.map_err(|_| "Cannot verify authenticated account.".to_string())?;
+        protect_current(&current, &user, &host).map_err(|_| "Cannot edit the authenticated account's privileges.".to_string())?;
+        // Require account visibility and existence before GRANT (legacy servers can implicitly create accounts).
+        let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM mysql.user WHERE BINARY User = BINARY ? AND LOWER(Host) = LOWER(?)").bind(&user).bind(&host).fetch_one(&mut *conn).await.map_err(|_| "Cannot verify target account; access to mysql.user is required.".to_string())?;
+        if exists != 1 { return Err("Target account no longer exists or is ambiguous.".into()); }
+        let schema_exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE BINARY SCHEMA_NAME = BINARY ?").bind(&schema).fetch_one(&mut *conn).await.map_err(|_| "Cannot verify database visibility.".to_string())?;
+        if schema_exists != 1 { return Err("Database does not exist or is not visible.".into()); }
+        if grant {
+            let (version, mode): (String, String) = sqlx::query_as("SELECT VERSION(), @@SESSION.sql_mode").fetch_one(&mut *conn).await.map_err(|_| "Cannot verify server grant safety.".to_string())?;
+            let modern_mysql = !version.to_ascii_lowercase().contains("mariadb") && version.split('.').next().and_then(|v| v.parse::<u32>().ok()).is_some_and(|v| v >= 8);
+            if !modern_mysql && !mode.split(',').any(|v| v.eq_ignore_ascii_case("NO_AUTO_CREATE_USER")) { return Err("Legacy GRANT requires NO_AUTO_CREATE_USER in the session SQL mode. Ask your DBA to configure it before reconnecting.".into()); }
+        }
+        (&mut *conn).execute(sql.as_str()).await.map(|_| ()).map_err(|_| "Privilege change not confirmed. Check server permissions and refresh before retrying.".to_string())
+    }).await.map_err(|_| "Privilege change timed out; outcome unknown. Refresh before retrying.".to_string())?
+}
+
+#[cfg(test)]
+mod schema_privilege_tests {
+ use super::*;
+ #[test] fn scope_validation() {
+  assert_eq!(schema_statement("'demo'@'localhost'", "inventory", "SELECT", true).unwrap(), "GRANT SELECT ON `inventory`.* TO 'demo'@'localhost'");
+  for name in ["a_b", "a%b", "mysql", "a`b", ""] { assert!(schema_statement("'demo'@'localhost'", name, "SELECT", true).is_err()); }
+ }
+}

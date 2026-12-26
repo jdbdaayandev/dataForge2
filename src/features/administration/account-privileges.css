@@ -1,8 +1,16 @@
-.hex-account-privileges { display:flex; flex-direction:column; gap:10px; min-width:0; }
-.hex-privilege-toolbar { display:flex; align-items:center; gap:8px; }
-.hex-privilege-toolbar input { flex:1; min-width:0; }
-.hex-privilege-grid { min-height:160px; max-height:45vh; overflow:auto; border:1px solid var(--app-border); }
-.hex-privilege-grid table { width:100%; border-collapse:collapse; font-size:12px; }
-.hex-privilege-grid th,.hex-privilege-grid td { text-align:left; padding:7px 9px; border-bottom:1px solid var(--app-border); overflow-wrap:anywhere; }
-.hex-privilege-grid th { position:sticky; top:0; background:var(--app-surface); }
-.hex-account-privileges footer { font-size:12px; }
+/* Shared dialog and controls supply chrome, typography and theme colors. */
+.df-dialog[data-size="compact"]:has(.hex-account-privileges){width:640px;max-width:calc(100vw - 32px)}
+.df-dialog[data-size="compact"]:has(.hex-account-privileges)>.df-dialog-body{padding:12px 14px}
+.hex-account-privileges{display:grid;gap:8px;font-size:12px;min-width:0}
+.hex-privilege-hint{margin:0;color:var(--app-muted);font-size:11px;line-height:1.4}
+.hex-privilege-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.hex-privilege-toolbar input{flex:1;min-width:100px}
+.hex-privilege-grid{min-height:150px;max-height:36vh;overflow:auto;border-block:1px solid var(--app-border)}
+.hex-privilege-grid table{width:100%;border-collapse:separate;border-spacing:0;font-size:12px}
+.hex-privilege-grid th,.hex-privilege-grid td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--app-border);overflow-wrap:anywhere}
+.hex-privilege-grid th{position:sticky;top:0;background:var(--app-surface);z-index:1;font-weight:600}
+.hex-privilege-grid tr:hover td{background:var(--app-secondary)}
+.hex-privilege-grid:has(>.hx-empty-state){display:grid;align-items:center}
+.hex-privilege-grantable{display:inline-flex;align-items:center;gap:4px}
+.hex-account-privileges footer{font-size:11px;color:var(--app-muted)}
+.hex-global-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px;padding:8px;border-block:1px solid var(--app-border);max-height:26vh;overflow:auto}
