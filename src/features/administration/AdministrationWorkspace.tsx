@@ -3,14 +3,15 @@ import { Button } from '../../components/ui';
 import { executeQuery } from '../query/query.service';
 import type { Connection } from '../explorer/connectionStore';
 import './administration.css';
-import { Server, Users, RefreshCw } from 'lucide-react';
+import { Server, Users, RefreshCw, Activity } from 'lucide-react';
 import UserManagement from './UserManagement';
+import ProcessMonitor from './ProcessMonitor';
 
 type Snapshot = { version: string; account: string; hostname: string; uptime: string; threads_connected: string; threads_running: string; max_connections: string };
 const empty: Snapshot = {version:'—',account:'—',hostname:'—',uptime:'—',threads_connected:'—',threads_running:'—',max_connections:'—'};
 const labels: Record<keyof Snapshot,string> = {version:'Server version',account:'Authenticated account',hostname:'Server hostname',uptime:'Uptime (seconds)',threads_connected:'Connected threads',threads_running:'Running threads',max_connections:'Maximum connections'};
 export default function AdministrationWorkspace({connection}:{connection:Connection}) {
- const [section,setSection]=useState<'overview'|'users'>('overview');
+ const [section,setSection]=useState<'overview'|'users'|'processes'>('overview');
  const [snapshot,setSnapshot]=useState<Snapshot>(empty);
  const [revision,setRevision]=useState(0);
  const [loading,setLoading]=useState(true);
@@ -37,8 +38,9 @@ export default function AdministrationWorkspace({connection}:{connection:Connect
  <nav className="hex-admin-nav" aria-label="Administration sections">
  <Button variant="ghost" aria-pressed={section==='overview'} onClick={()=>setSection('overview')}><Server size={15}/>Overview</Button>
  <Button variant="ghost" aria-pressed={section==='users'} onClick={()=>setSection('users')}><Users size={15}/>Users</Button>
+ <Button variant="ghost" aria-pressed={section==='processes'} onClick={()=>setSection('processes')}><Activity size={15}/>Processes</Button>
  </nav></aside>
- <div className="hex-admin-content">{section==='users'?<UserManagement key={connection.id} connectionId={connection.id}/>:<section className="hex-admin-users" aria-busy={loading}>
+ <div className="hex-admin-content">{section==='users'?<UserManagement key={connection.id} connectionId={connection.id}/>:section==='processes'?<ProcessMonitor key={connection.id} connectionId={connection.id}/>:<section className="hex-admin-users" aria-busy={loading}>
  <div className="hex-admin-heading"><h2>Server overview</h2><Button size="compact" disabled={loading} onClick={()=>setRevision(v=>v+1)}><RefreshCw size={14}/>Refresh</Button></div>
  {loading&&<p role="status">Loading server statistics…</p>}{error&&<p role="alert">Unable to refresh server overview: {error}</p>}
  <div className="hex-admin-account-table"><table><thead><tr><th>Property</th><th>Value</th></tr></thead><tbody>{(Object.keys(labels) as (keyof Snapshot)[]).map(key=><tr key={key}><td>{labels[key]}</td><td>{snapshot[key]}</td></tr>)}</tbody></table></div>
