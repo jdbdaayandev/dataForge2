@@ -96,26 +96,66 @@ mod tests {
 
 #[derive(Deserialize)]
 #[serde(rename_all="camelCase")]
-pub struct SqlFileInput { connection_id:String, database:String, path:String, job_id:String, #[serde(default)] continue_on_error:bool }
+pub struct SqlFileInput { connection_id:String, database:String, path:String, job_id:String, #[serde(default)] continue_on_error:bool, #[serde(default="default_encoding")] encoding:String }
+fn default_encoding()->String{"utf-8".into()}
 #[derive(Clone,Serialize)]
 #[serde(rename_all="camelCase")]
 struct SqlFileProgress { job_id:String, statements:u64, total:u64, failed:u64, message:String }
-// Initial SQL-file mode: deliberately limited to plain DML and table DDL.
+// Separate parser: the strict Hexora Restore parser remains unchanged.
+struct ScriptReader { r: Box<dyn BufRead+Send>, delimiter: Vec<u8> }
+impl ScriptReader {
+ fn peek(&mut self)->Result<Option<u8>,String>{Ok(self.r.fill_buf().map_err(err)?.first().copied())}
+ fn byte(&mut self)->Result<Option<u8>,String>{let b=self.peek()?;if b.is_some(){self.r.consume(1);}Ok(b)}
+ fn next(&mut self)->Result<Option<String>,String>{
+  let mut out=Vec::new();let mut quote=0;let mut escape=false;
+  while let Some(b)=self.byte()? {
+   if out.len()>=64*1024*1024{return Err("Statement exceeds 64 MiB".into())}
+   if quote!=0 {out.push(b);if escape{escape=false;}else if b==b'\\'&&quote!=b'`'{escape=true;}else if b==quote{if self.peek()?==Some(b){self.byte()?;out.push(b);}else{quote=0;}}continue;}
+   if out.is_empty()&&b.is_ascii_whitespace(){continue;}
+   if b==b'#'||(b==b'-'&&self.peek()?==Some(b'-')){
+    if b==b'-'{self.byte()?;if !self.peek()?.map_or(true,|v|v.is_ascii_whitespace()){out.extend_from_slice(b"--");continue;}}
+    while let Some(c)=self.byte()?{if c==b'\n'{break;}}if !out.is_empty(){out.push(b' ');}continue;
+   }
+   if b==b'/'&&self.peek()?==Some(b'*'){
+    self.byte()?;if matches!(self.peek()?,Some(b'!'|b'M'|b'+')){return Err("Executable or optimizer comments are not supported yet".into());}
+    loop {match self.byte()?{Some(b'*') if self.peek()?==Some(b'/')=>{self.byte()?;break;},Some(_)=>{},None=>return Err("Unclosed SQL comment".into())}}
+    if !out.is_empty(){out.push(b' ');}continue;
+   }
+   out.push(b);
+   if out.len()==10&&out[..9].eq_ignore_ascii_case(b"DELIMITER")&&b.is_ascii_whitespace(){
+    let mut line=Vec::new();while let Some(c)=self.byte()?{if c==b'\n'{break;}if line.len()>=64{return Err("Delimiter too long".into())}line.push(c);}
+    let d=String::from_utf8(line).map_err(err)?;let d=d.trim();if d.is_empty()||d.len()>16||!d.bytes().all(|v|matches!(v,b';'|b'$'|b'/'|b'|'|b'@'|b'~'|b'^'|b'%'))||d.contains("/*"){return Err("Unsupported delimiter".into())}self.delimiter=d.as_bytes().to_vec();out.clear();continue;
+   }
+   if matches!(b,b'\''|b'"'|b'`'){quote=b;continue;}
+   if out.ends_with(&self.delimiter){out.truncate(out.len()-self.delimiter.len());let s=String::from_utf8(out).map_err(err)?;if s.trim().is_empty(){out=Vec::new();continue;}return Ok(Some(s.trim().to_owned()));}
+  }
+  if quote!=0||!out.iter().all(|b|b.is_ascii_whitespace()){return Err("Incomplete SQL statement or missing delimiter".into())}Ok(None)
+ }
+}
+fn script_reader(path:&str,encoding:&str)->Result<ScriptReader,String>{
+ use encoding_rs::Encoding;
+ let mut file=fs::File::open(path).map_err(err)?;
+ let mut sample=Vec::new();(&mut file).take(65536).read_to_end(&mut sample).map_err(err)?;
+ let selected=if encoding=="auto" {if let Some((enc,_))=Encoding::for_bom(&sample){enc}else{let mut detector=chardetng::EncodingDetector::new();detector.feed(&sample,false);detector.guess(None,true)}}else{Encoding::for_label(encoding.as_bytes()).ok_or_else(||"Unsupported encoding".to_string())?};
+ if let Some((bom,_))=Encoding::for_bom(&sample){if bom!=selected{return Err("Selected encoding conflicts with file BOM".into())}}
+ let file=fs::File::open(path).map_err(err)?;
+ let decoder=encoding_rs_io::DecodeReaderBytesBuilder::new().encoding(Some(selected)).strip_bom(true).build(file);
+ Ok(ScriptReader{r:Box::new(BufReader::new(decoder)),delimiter:vec![b';']})
+}
+// Trusted scripts only; not an authorization boundary.
 fn script_allowed(s:&str)->bool {
- let u=s.trim().to_ascii_uppercase();
- !s.contains("/*") && !s.contains("--") && !s.contains('#') && !s.contains('\\') &&
- ["INSERT INTO ","UPDATE ","DELETE FROM ","CREATE TABLE ","ALTER TABLE ","DROP TABLE ","TRUNCATE TABLE ","REPLACE INTO "].iter().any(|p|u.starts_with(*p))
- && !u.contains("INTO OUTFILE") && !u.contains("INTO DUMPFILE")
+ let u=s.split_whitespace().collect::<Vec<_>>().join(" ").to_ascii_uppercase();
+ ["INSERT INTO ","UPDATE ","DELETE FROM ","CREATE TABLE ","ALTER TABLE ","DROP TABLE ","TRUNCATE TABLE ","REPLACE INTO ","CREATE PROCEDURE ","CREATE FUNCTION ","CREATE TRIGGER ","CREATE VIEW ","DROP PROCEDURE ","DROP FUNCTION ","DROP TRIGGER ","DROP VIEW "].iter().any(|p|u.starts_with(*p)) && !u.contains("INTO OUTFILE") && !u.contains("INTO DUMPFILE") && !u.contains('�')
 }
 #[tauri::command]
 pub async fn sql_file_execute(app:AppHandle,input:SqlFileInput)->Result<u64,String>{
  let job=super::backup_jobs::Job::start(&input.job_id)?;
  let source=restore_inspect(input.path.clone()).await?;
- if source.compressed{return Err("Select a plain UTF-8 SQL file".into())}
+ if source.compressed{return Err("Select a plain SQL file".into())}
  if input.database.is_empty()||input.database.chars().count()>64||input.database.chars().any(char::is_control)||["mysql","information_schema","performance_schema","sys"].contains(&input.database.to_ascii_lowercase().as_str()){return Err("Invalid destination database".into())}
- let path=input.path.clone();let flag=job.flag();
- let (mut r,total)=tauri::async_runtime::spawn_blocking(move||->Result<(Box<dyn BufRead+Send>,u64),String>{
- let mut r=reader(&path)?;let mut n=0;while let Some(s)=next_statement(&mut *r)?{super::backup_jobs::check(&flag)?;if !script_allowed(&s){return Err(format!("Unsupported SQL at statement {}. No statements executed.",n+1))}n+=1;}if n==0{return Err("No SQL statements found".into())}Ok((reader(&path)?,n))
+ let path=input.path.clone();let flag=job.flag();let encoding=input.encoding.clone();
+ let (mut r,total)=tauri::async_runtime::spawn_blocking(move||->Result<(ScriptReader,u64),String>{
+ let mut r=script_reader(&path,&encoding)?;let mut n=0;while let Some(s)=r.next()?{super::backup_jobs::check(&flag)?;if !script_allowed(&s){return Err(format!("Unsupported SQL at statement {}. No statements executed.",n+1))}n+=1;}if n==0{return Err("No SQL statements found".into())}Ok((script_reader(&path,&encoding)?,n))
  }).await.map_err(err)??;
  job.check()?;let pool=super::pool::get(&input.connection_id).await?;let mut conn=pool.acquire().await.map_err(err)?;conn.close_on_drop();
  let db=format!("USE `{}`",input.database.replace('`',"``"));(&mut *conn).execute(db.as_str()).await.map_err(err)?;
@@ -124,10 +164,20 @@ pub async fn sql_file_execute(app:AppHandle,input:SqlFileInput)->Result<u64,Stri
  let mut n=0u64;let mut failed=0u64;
  let _=app.emit("hexora-sql-file-progress",SqlFileProgress{job_id:input.job_id.clone(),statements:0,total,failed,message:"Preflight completed".into()});
  loop {job.check().map_err(|e|format!("{e}; {n} statements completed; changes may be partial"))?;
- let (returned,statement)=tauri::async_runtime::spawn_blocking(move||{let s=next_statement(&mut *r);(r,s)}).await.map_err(err)?;r=returned;let Some(s)=statement? else{break};
+ let (returned,statement)=tauri::async_runtime::spawn_blocking(move||{let s=r.next();(r,s)}).await.map_err(err)?;r=returned;let Some(s)=statement? else{break};
  job.check()?;if !script_allowed(&s){return Err(format!("Unsupported statement after {n} completed; changes may be partial"))}
  let result=tokio::time::timeout(Duration::from_secs(300),(&mut *conn).execute(s.as_str())).await.map_err(|_|format!("Timed out after {n} statements; changes may be partial"))?;
  let message=match result {Ok(_)=>"Statement completed".to_string(),Err(e)=>{if !input.continue_on_error || !matches!(&e,sqlx::Error::Database(_)){return Err(format!("Statement {} failed; changes may be partial: {e}",n+1))}failed+=1;format!("Statement {} failed (server rejected statement)",n+1)}};
  n+=1;let _=app.emit("hexora-sql-file-progress",SqlFileProgress{job_id:input.job_id.clone(),statements:n,total,failed,message});}
  Ok(n-failed)
+}
+
+#[cfg(test)]
+mod script_tests {
+ use super::*;
+ fn parser(s:&str)->ScriptReader{ScriptReader{r:Box::new(std::io::Cursor::new(s.as_bytes().to_vec())),delimiter:vec![b';']}}
+ #[test] fn routine_delimiter(){let mut p=parser("DELIMITER $$\nCREATE PROCEDURE p() BEGIN SELECT 'a;$$'; END$$\nDELIMITER ;\nINSERT INTO t VALUES (1);");assert!(p.next().unwrap().unwrap().ends_with("END"));assert!(p.next().unwrap().unwrap().starts_with("INSERT"));assert!(p.next().unwrap().is_none());}
+ #[test] fn ordinary_comments(){let mut p=parser("# comment\nINSERT /* comment ; */ INTO t VALUES ('a--b');");assert!(p.next().unwrap().unwrap().contains("'a--b'"));}
+ #[test] fn executable_comment_rejected(){assert!(parser("/*!40101 SET NAMES utf8 */;").next().is_err());}
+ #[test] fn missing_delimiter(){assert!(parser("INSERT INTO t VALUES (1)").next().is_err());}
 }
