@@ -1,0 +1,7 @@
+.hex-startup { position:fixed; inset:0; display:grid; place-items:center; overflow:auto; background:var(--app-background,#111827); color:var(--app-foreground,#e2e8f0); font:14px system-ui,sans-serif; padding:24px; box-sizing:border-box; z-index:9999; }
+.hex-startup section { width:min(520px,100%); display:grid; gap:14px; }
+.hex-startup h1,.hex-startup p { margin:0; }
+.hex-startup button { justify-self:start; border:1px solid var(--app-border,#475569); background:var(--app-background,#1e293b); color:inherit; padding:8px 14px; border-radius:5px; cursor:pointer; }
+.hex-startup button:focus-visible { outline:2px solid #60a5fa; outline-offset:2px; }
+.hex-startup pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:220px; overflow:auto; }
+.hex-startup small { opacity:.75; }
