@@ -66,9 +66,50 @@ pub async fn database_change_account_password(window: tauri::WebviewWindow, conn
     }
 }
 
+// Account names are deliberately restricted to the existing legacy-safe subset.
+fn account_literal(user: &str, host: &str) -> Result<String, String> {
+    statement(user, host, "ValidationOnly!42")?;
+    Ok(format!("'{}'@'{}'", user, host))
+}
+
+fn protect_current(current: &str, user: &str, host: &str) -> Result<(), String> {
+    let (current_user, current_host) = current.rsplit_once('@').ok_or("Cannot verify authenticated account.")?;
+    if current_user == user && current_host.eq_ignore_ascii_case(host) {
+        return Err("Cannot rename or delete the authenticated account.".into());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn database_modify_account(window: tauri::WebviewWindow, connection_id: String, user: String, host: String, new_user: Option<String>, confirmed: bool) -> Result<(), String> {
+    if window.label() != "main" || !confirmed { return Err("Account modification requires confirmation in the main window.".into()); }
+    let source = account_literal(&user, &host)?;
+    let sql = match new_user {
+        Some(ref name) => {
+            if name == &user { return Err("Choose a different username.".into()); }
+            format!("RENAME USER {} TO {}", source, account_literal(name, &host)?)
+        },
+        None => format!("DROP USER {}", source),
+    };
+    let pool = pool::get(&connection_id).await?;
+    tokio::time::timeout(Duration::from_secs(30), async {
+        let mut conn = pool.acquire().await.map_err(|_| "Cannot acquire database connection.".to_string())?;
+        let current: String = sqlx::query_scalar("SELECT CURRENT_USER()").fetch_one(&mut *conn).await.map_err(|_| "Cannot verify authenticated account.".to_string())?;
+        protect_current(&current, &user, &host)?;
+        sqlx::raw_sql(&sql).execute(&mut *conn).await.map(|_| ()).map_err(|_| "Account modification not confirmed. Check permissions, account existence and dependencies. Refresh before retrying.".to_string())
+    }).await.map_err(|_| "Account modification timed out; outcome unknown. Refresh before retrying.".to_string())?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test] fn account_modification_guards() {
+        assert!(protect_current("root@LOCALHOST", "root", "localhost").is_err());
+        assert!(protect_current("root@localhost", "demo", "localhost").is_ok());
+        assert!(protect_current("invalid", "demo", "localhost").is_err());
+        assert!(account_literal("bad\'", "localhost").is_err());
+        assert_eq!(account_literal("demo", "%").unwrap(), "'demo'@'%'");
+    }
     #[test] fn password_sql() {
         assert_eq!(password_statement("demo", "localhost", "LongPassword!42", true).unwrap(), "SET PASSWORD FOR 'demo'@'localhost' = PASSWORD('LongPassword!42')");
         assert_eq!(password_statement("demo", "localhost", "LongPassword!42", false).unwrap(), "ALTER USER 'demo'@'localhost' IDENTIFIED BY 'LongPassword!42'");
