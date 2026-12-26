@@ -1,3 +1,4 @@
+import { showNotice } from '../../components/ui/action-dialog';
 
 import { useEffect, useState } from 'react';
 import { Copy, RefreshCw, PencilRuler } from 'lucide-react';
@@ -222,7 +223,7 @@ export default function TableWorkspaceTabs({
         setRevision((value) => value + 1);
     };
 
-    const openDesigner = () => {
+    const openDesigner = async () => {
         if (!connected || busy || !result) {
             return;
         }
@@ -233,7 +234,7 @@ export default function TableWorkspaceTabs({
                 tab.database,
             )
         ) {
-            window.alert(
+            await showNotice(
                 'Save or discard pending data edits first.',
             );
             return;

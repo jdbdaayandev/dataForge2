@@ -27,7 +27,7 @@ export function CommandProvider({handlers, modalOpen, children}: {handlers: Comm
       if (matchesShortcut(event, 'Ctrl+Shift+P') && handlers['command.palette']) { event.preventDefault(); event.stopPropagation(); void execute('command.palette'); }
     };
     const keydown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.repeat || event.isComposing || modalOpen) return;
+      if (event.defaultPrevented || event.repeat || event.isComposing || modalOpen || document.querySelector('dialog[open], [aria-modal="true"]')) return;
       const target = event.target;
       const editing = target instanceof HTMLElement && (target.isContentEditable || !!target.closest('input, textarea, select, [role="textbox"]'));
       const command = commands.find(item => item.shortcut && matchesShortcut(event, item.shortcut));

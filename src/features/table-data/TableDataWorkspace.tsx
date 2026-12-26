@@ -1,3 +1,4 @@
+import { confirmAction } from '../../components/ui/action-dialog';
 import { Button, Input } from '../../components/ui';
 import TableFilterPanel from './TableFilterPanel';
 import { emptyView, type TableView } from './table-filter';
@@ -123,10 +124,10 @@ export default function TableDataWorkspace({ tab, connected }: { tab: ObjectTab;
         setResult({...next.result});
         setError('');
     }
-    function discard() { if(!savingTables.has(tab.id) && draft && window.confirm(uncertainTables.has(tab.id) ? 'Transaction outcome unknown. Verify the database before discarding. Discard local changes and reload?' : 'Discard staged edits?')) { const uncertain=uncertainTables.has(tab.id);discardTableDraft(tab.id);uncertainTables.delete(tab.id);setResult(uncertain?null:draft.original);setNotice('');setError('');if(uncertain) void load(1,result?.limit??1000,true,true); } }
+    async function discard() { if(!savingTables.has(tab.id) && draft && await confirmAction(uncertainTables.has(tab.id) ? 'Transaction outcome unknown. Verify the database before discarding. Discard local changes and reload?' : 'Discard staged edits?')) { const uncertain=uncertainTables.has(tab.id);discardTableDraft(tab.id);uncertainTables.delete(tab.id);setResult(uncertain?null:draft.original);setNotice('');setError('');if(uncertain) void load(1,result?.limit??1000,true,true); } }
     async function save() {
         if(!draft || inserting || !connected || busy || savingTables.has(tab.id) || uncertainTables.has(tab.id)) return;
-        if(!window.confirm('Commit all staged changes to the database?')) return;
+        if(!await confirmAction('Commit all staged changes to the database?')) return;
         savingTables.add(tab.id);setSaving(true);setError('');setNotice('');
         try {
             await saveRows(tab,draft);

@@ -1,3 +1,4 @@
+import { confirmAction } from '../../components/ui/action-dialog';
 import { hasTableDraft, discardTableDraft, confirmTableDiscard } from '../table-data/table-drafts';
 import { useEffect, useRef, useState } from 'react';
 
@@ -80,10 +81,10 @@ export function useWorkspace(connectionIds: readonly string[]) {
   const updateSql = (id: string, sql: string) => setState(s => ({ ...s, tabs: s.tabs.map(t => t.id === id && t.kind === "query" ? { ...t, sql } : t) }));
   const updateConnection = (id: string, connectionId: string | null) => setState(s => ({ ...s, tabs: s.tabs.map(t => t.id === id && t.kind === "query" ? { ...t, connectionId, database: null } : t) }));
   const updateDatabase = (id: string, database: string | null) => setState(s => ({ ...s, tabs: s.tabs.map(t => t.id === id && t.kind === "query" ? { ...t, database } : t) }));
-  const closeTab = (id: string) => {
+  const closeTab = async (id: string) => {
     const tab = state.tabs.find(t => t.id === id);
-    if (!tab || (tab.kind === "query" && tab.sql.trim() && !window.confirm(`Discard unsaved SQL in ${tab.title}?`))) return;
-    if (!confirmTableDiscard([id])) return;
+    if (!tab || (tab.kind === "query" && tab.sql.trim() && !await confirmAction(`Discard unsaved SQL in ${tab.title}?`))) return;
+    if (!await confirmTableDiscard([id])) return;
     discardTableDraft(id);
     setState(s => {
       const index = s.tabs.findIndex(t => t.id === id);
@@ -92,10 +93,10 @@ export function useWorkspace(connectionIds: readonly string[]) {
       return { tabs, active: s.active === id ? tabs[index]?.id ?? tabs[index - 1]?.id ?? 'home' : s.active };
     });
   };
-  const closeMany = (keep: string | null) => {
-    if (state.tabs.some(t => t.id !== keep && t.kind === "query" && t.sql.trim()) && !window.confirm('Discard unsaved SQL in the closing tabs?')) return;
+  const closeMany = async (keep: string | null) => {
+    if (state.tabs.some(t => t.id !== keep && t.kind === "query" && t.sql.trim()) && !await confirmAction('Discard unsaved SQL in the closing tabs?')) return;
     const ids = state.tabs.filter(t => t.id !== keep).map(t => t.id);
-    if (!confirmTableDiscard(ids)) return;
+    if (!await confirmTableDiscard(ids)) return;
     ids.forEach(discardTableDraft);
     setState(s => ({ tabs: s.tabs.filter(t => t.id === keep), active: s.tabs.some(t => t.id === keep) ? keep! : 'home' }));
   };
@@ -106,8 +107,9 @@ export function useWorkspace(connectionIds: readonly string[]) {
     const index = s.tabs.findIndex(t => t.id === s.active);
     return { tabs, active: s.active === 'home' || tabs.some(t => t.id === s.active) ? s.active : tabs[Math.min(Math.max(index, 0), tabs.length - 1)]?.id ?? 'home' };
   });
-  const closeDatabaseObjects = (connectionId: string, database: string) => closeMatching(t => t.connectionId === connectionId && t.database === database && (t.kind === 'object' ? !hasTableDraft(t.id) : !t.sql.trim()));
-  const closeOfflineTabs = (ids: string[]) => closeMatching(t => !!t.connectionId && ids.includes(t.connectionId) && (t.kind === 'object' ? !hasTableDraft(t.id) : !t.sql.trim()));
+  const closeDatabaseObjects = (connectionId: string, database: string) => closeMatching(t => t.connectionId === connectionId && t.database === database && t.kind === 'object' && !hasTableDraft(t.id));
+  // Keep query editors alive during authentication, disconnects and reconnects.
+  const closeOfflineTabs = (ids: string[]) => closeMatching(t => !!t.connectionId && ids.includes(t.connectionId) && t.kind === 'object' && !hasTableDraft(t.id));
   const removeConnectionTabs = (connectionId: string) => { state.tabs.filter(t => t.connectionId === connectionId).forEach(t => discardTableDraft(t.id)); closeMatching(t => t.connectionId === connectionId); };
   const nextTab = () => setState(s => {
     const ids = ['home', ...s.tabs.map(t => t.id)];

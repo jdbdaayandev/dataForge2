@@ -1,3 +1,4 @@
+import { confirmAction } from '../../components/ui/action-dialog';
 import { planRecovery } from '../guardian/recovery-plan';
 import { createRecovery, readActivity, recordActivity, clearActivity } from '../guardian/recovery';
 import { environments, readEnvironment, writeEnvironment, policyBlock, type Environment } from '../guardian/environment';
@@ -103,10 +104,10 @@ export default function QueryExecutionWorkspace({ tab, connected, preferences, o
     const [, refreshEnvironment] = useState(0);
     let environment: Environment | 'unavailable' = 'unavailable';
     try { if (tab.connectionId) environment = readEnvironment(tab.connectionId); } catch { /* fail closed */ }
-    function changeEnvironment(value: Environment) {
+    async function changeEnvironment(value: Environment) {
         if (!tab.connectionId || busy || guardLock.current) return;
         try {
-            if (readEnvironment(tab.connectionId) === 'production' && value !== 'production' && !window.confirm('Remove production protection for this connection?')) return;
+            if (readEnvironment(tab.connectionId) === 'production' && value !== 'production' && !await confirmAction('Remove production protection for this connection?')) return;
             writeEnvironment(tab.connectionId, value);
             refreshEnvironment(n => n + 1);
         } catch (error) { setHistoryError(String(error)); }
@@ -212,7 +213,7 @@ export default function QueryExecutionWorkspace({ tab, connected, preferences, o
             <button type="button" disabled={!canRun || !tab.sql.trim()} onClick={() => run(false)}><Play/>Run</button>
             <button type="button" disabled={!canRun || !hasSelection} onClick={() => run(true)}><ListStart/>Run Selected</button>
             <button type="button" disabled={!busy || state?.cancelling} title="Request local query cancellation" onClick={() => void runs.stop(tab.id)}><Square/>{state?.cancelling ? 'Stopping…' : 'Stop'}</button>
-            <button type="button" disabled={busy || !tab.sql} onClick={() => { if (window.confirm('Clear this SQL draft?')) onChange(''); }}><Eraser/>Clear</button>
+            <button type="button" disabled={busy || !tab.sql} onClick={async () => { if (await confirmAction('Clear this SQL draft?')) onChange(''); }}><Eraser/>Clear</button>
             <button type="button" disabled={busy || !tab.sql.trim()} onClick={formatDraft}><AlignLeft/>Format</button>
             <button type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen(v => !v)}><History/>History</button>
             <label className="df-history-record" title="Stores executed SQL locally in plain text"><input type="checkbox" checked={recordHistory} onChange={e => setRecordHistory(e.target.checked)}/>Record history</label>
@@ -222,12 +223,12 @@ export default function QueryExecutionWorkspace({ tab, connected, preferences, o
         </div>
         {guardianSettings && <section className="hex-guardian-settings">
             <strong>Guardian settings &amp; activity</strong>
-            <div><button type="button" onClick={()=>refreshActivity(n=>n+1)}>Refresh</button> <button type="button" onClick={()=>{if(window.confirm('Clear local Guardian activity?')) {try {clearActivity();refreshActivity(n=>n+1);}catch(error){setHistoryError(String(error));}}}}>Clear activity</button></div>
+            <div><button type="button" onClick={()=>refreshActivity(n=>n+1)}>Refresh</button> <button type="button" onClick={async()=>{if(await confirmAction('Clear local Guardian activity?')) {try {clearActivity();refreshActivity(n=>n+1);}catch(error){setHistoryError(String(error));}}}}>Clear activity</button></div>
             <p>Local decision history (up to 200 entries). Approval is not proof of execution.</p>
             <div className="hex-guardian-activity">{activity.length ? activity.map((a,i)=><div key={i}>{new Date(a.at).toLocaleString()} · {a.kind} · {a.risk} · {a.decision}</div>) : 'No activity recorded.'}</div>
         </section>}
         {historyError && <div className="df-history-error" role="alert">{historyError}</div>}
-        {historyOpen && <QueryHistory connectionId={tab.connectionId} onClose={() => setHistoryOpen(false)} onRestore={sql => { if (!busy && (!tab.sql.trim() || window.confirm('Replace the current SQL draft?'))) { onChange(sql); setHistoryOpen(false); } }}/>}
+        {historyOpen && <QueryHistory connectionId={tab.connectionId} onClose={() => setHistoryOpen(false)} onRestore={async sql => { if (!busy && (!tab.sql.trim() || await confirmAction('Replace the current SQL draft?'))) { onChange(sql); setHistoryOpen(false); } }}/>}
         <div className={`df-query-panes${maximized&&state?" df-results-maximized":""}`} ref={panes}>
         <SqlEditor tabId={tab.id} value={tab.sql} onChange={onChange} preferences={preferences} onMount={ed => {
             instance.current = ed;
