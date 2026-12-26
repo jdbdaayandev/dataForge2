@@ -1,0 +1,9 @@
+.hex-variable-note{padding:6px 12px;color:var(--app-muted);font-size:11px;border-bottom:1px solid var(--app-border)}
+.hex-variable-empty{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;overflow:auto}
+.hex-variable-table{flex:1;min-height:0;overflow:auto}
+.hex-variable-table table{width:100%;border-collapse:separate;border-spacing:0;text-align:left;font-size:12px;table-layout:fixed}
+.hex-variable-table th,.hex-variable-table td{padding:5px 10px;border-bottom:1px solid var(--app-border);overflow-wrap:anywhere;white-space:pre-wrap;vertical-align:top}
+.hex-variable-table th{position:sticky;top:0;z-index:1;background:var(--app-surface);font-weight:600}
+.hex-variable-table th:first-child{width:42%}
+.hex-variable-table tr:hover td{background:var(--app-secondary)}
+.hex-variable-empty-value{color:var(--app-muted);font-style:italic}
