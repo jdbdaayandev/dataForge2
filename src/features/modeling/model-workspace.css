@@ -1,3 +1,24 @@
 .hex-model{display:flex;flex:1;min-width:0;min-height:0;flex-direction:column;background:var(--app-background);color:var(--app-foreground);font-size:12px}.hex-model header,.hex-model-toolbar,.hex-model footer{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--app-border);flex-wrap:wrap}.hex-model-spacer{flex:1}.hex-model-toolbar input{width:160px;padding:5px 8px;border:1px solid var(--app-border);border-radius:4px;background:transparent;color:inherit}.hex-model-canvas{position:relative;flex:1;min-height:0;--xy-background-pattern-dots-color-default:var(--app-border);--xy-edge-stroke-default:var(--app-primary);--xy-controls-button-background-color-default:var(--app-background);--xy-controls-button-color-default:var(--app-foreground);--xy-controls-button-border-color-default:var(--app-border);--xy-minimap-background-color-default:var(--app-background)}.hex-model-table{width:200px;border:1px solid var(--app-border);border-radius:5px;background:var(--app-background);color:var(--app-foreground);overflow:visible}.hex-model-table.selected{outline:2px solid var(--app-primary)}.hex-model-table strong,.hex-model-table>div:not(.react-flow__handle){display:block;padding:8px 10px}.hex-model-table strong{border-bottom:1px solid var(--app-border)}.hex-model-empty{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);pointer-events:none}.hex-model footer{border-bottom:0;border-top:1px solid var(--app-border)}
 .hex-model-editor{display:flex;flex-direction:column;gap:10px;min-width:0;font-size:12px}.hex-model-properties{display:flex;gap:10px;flex-wrap:wrap}.hex-model-properties label{display:flex;flex-direction:column;gap:4px;flex:1;min-width:120px}.hex-model-editor input:not([type=checkbox]),.hex-model-editor select{width:100%;min-width:0;padding:5px 7px;border:1px solid var(--app-border);border-radius:4px;background:var(--app-background);color:var(--app-foreground);font:inherit;box-sizing:border-box}.hex-model-column-scroll{overflow:auto;max-height:50vh;border:1px solid var(--app-border)}.hex-model-column-scroll table{border-collapse:collapse;width:100%;min-width:850px}.hex-model-column-scroll th,.hex-model-column-scroll td{padding:5px;border-bottom:1px solid var(--app-border);text-align:left}.hex-model-column-scroll th{position:sticky;top:0;background:var(--app-background);z-index:1}.hex-model-column-scroll td:nth-child(3){width:65px}.hex-model-column-scroll td:nth-child(n+4):nth-child(-n+6){width:30px;text-align:center}.hex-model-editor p[role=alert]{color:var(--app-danger)}.hex-model-table>div:not(.react-flow__handle){overflow-wrap:anywhere;padding:5px 10px}
 .hex-model-fk label{display:flex;flex-direction:column;gap:4px}.hex-model-canvas .react-flow__edge-text{fill:var(--app-foreground)}.hex-model-canvas .react-flow__edge-textbg{fill:var(--app-background)}
+
+/* Model dialogs: keep the shared shell and size presets, without forcing empty height. */
+.df-dialog[data-size="wide"]:has(.hex-model-table-editor),
+.df-dialog[data-size="default"]:has(.hex-model-fk) {
+  height: auto;
+  max-height: calc(100vh - 48px);
+  max-width: calc(100vw - 48px);
+  overflow: hidden;
+}
+.df-dialog[data-size="wide"]:has(.hex-model-table-editor) { width: 1100px; }
+.df-dialog[data-size="default"]:has(.hex-model-fk) { width: 480px; }
+.df-dialog:has(.hex-model-table-editor,.hex-model-fk)[open] { display: flex; flex-direction: column; }
+.df-dialog:has(.hex-model-table-editor,.hex-model-fk) > :is(.df-dialog-header,.df-dialog-footer) { flex: none; }
+.df-dialog:has(.hex-model-table-editor,.hex-model-fk) > .df-dialog-body { flex: 0 1 auto; min-height: 0; min-width: 0; overflow: auto; padding: 12px 16px; }
+.hex-model-table-editor,.hex-model-fk { gap: 8px; }
+.hex-model-table-editor > button { align-self: flex-start; }
+.hex-model-fk { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.hex-model-fk > label:first-child,.hex-model-fk > small,.hex-model-fk > p { grid-column: 1 / -1; }
+.hex-model-fk label { min-width: 0; overflow-wrap: anywhere; }
+.hex-model-editor input:not([type=checkbox]),.hex-model-editor select { height: 28px; }
+@media (max-width: 520px) { .hex-model-fk { grid-template-columns: minmax(0,1fr); } }
