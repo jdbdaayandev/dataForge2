@@ -7,6 +7,7 @@ import '@xyflow/react/dist/style.css';
 import './query-builder.css';
 import {readTables,selectSql,foreignJoins,type Join,type JoinType,type Table,type Metadata} from './query-design';
 import {operators,whereSql,type Filter,type Operator} from './query-filters';
+import {aggregates,defaultField,emptyOptions,fieldKey,optionSql,type FieldOption} from './query-options';
 type TableNode=Node<{table:Table; selected:string[]; toggle:(column:string)=>void; remove:()=>void},'queryTable'>;
 function TableCard({data}:NodeProps<TableNode>){return <div className="hex-qb-table"><header><Database size={13}/><strong>{data.table.name}</strong><button type="button" className="nodrag" aria-label={'Remove '+data.table.name} onClick={data.remove}><X size={13}/></button></header><div className="hex-qb-columns nodrag nowheel">{data.table.columns.map(c=><div key={c.name} className="hex-qb-column"><Handle type="target" position={Position.Left} id={c.name}/><Handle type="source" position={Position.Right} id={c.name}/><Checkbox size="compact" aria-label={'Select '+c.name} checked={data.selected.includes(c.name)} onChange={()=>data.toggle(c.name)}/>{c.primary&&<KeyRound size={12}/>}<span title={c.name}>{c.name}</span><small title={c.type}>{c.type}</small></div>)}</div></div>}
 const nodeTypes={queryTable:TableCard};
@@ -23,6 +24,7 @@ export default function QueryBuilderWorkspace({onClose,connectionNames={}}:Props
   const [search,setSearch]=useState('');
   const [selected,setSelected]=useState<Record<string,string[]>>({});
   const [nodes,setNodes,onNodesChange]=useNodesState<TableNode>([]);
+  const [options,setOptions]=useState(emptyOptions);
   const [filters,setFilters]=useState<Filter[]>([]);
   const [joins,setJoins]=useState<Join[]>([]);
   const [foreign,setForeign]=useState<Join[]>([]);
@@ -42,7 +44,7 @@ export default function QueryBuilderWorkspace({onClose,connectionNames={}}:Props
   },[source,available,revision]);
   useEffect(()=>{
     let active=true;
-    setTables([]);setFilters([]);setJoins([]);setForeign([]);setNodes([]);setSelected({});setSearch('');setReading(false);
+    setTables([]);setOptions(emptyOptions());setFilters([]);setJoins([]);setForeign([]);setNodes([]);setSelected({});setSearch('');setReading(false);
     if(source&&schema&&available){setReading(true);setError('');
       void invoke<Metadata>('database_model_reverse',{connectionId:source,schema})
         .then(meta=>{if(active){setTables(readTables(meta));setForeign(foreignJoins(meta,schema));}})
@@ -60,7 +62,8 @@ export default function QueryBuilderWorkspace({onClose,connectionNames={}}:Props
   const activeTables=nodes.map(n=>n.data.table);
   const base=selectSql(schema,activeTables,selected,joins);
   let sql=base;
-  try{if(!base.startsWith('--'))sql=base.slice(0,-1)+whereSql(activeTables,filters)+';';}catch(e){sql='-- '+(e instanceof Error?e.message:'Invalid filters');}
+  try{if(!base.startsWith('--'))sql=optionSql(base,whereSql(activeTables,filters),activeTables,selected,options);}catch(e){sql='-- '+(e instanceof Error?e.message:'Invalid filters');}
+  const fieldPatch=(key:string,change:Partial<FieldOption>)=>setOptions(old=>({...old,fields:{...old.fields,[key]:{...defaultField,...old.fields[key],...change}}}));
   const patch=(id:string,change:Partial<Filter>)=>setFilters(old=>old.map(f=>f.id===id?{...f,...change}:f));
   return <Dialog open title="Visual Query Builder" size="wide" onClose={onClose} footer={<Button onClick={onClose}>Close</Button>}>
     <section className="hex-query-builder">
@@ -87,6 +90,17 @@ export default function QueryBuilderWorkspace({onClose,connectionNames={}}:Props
           {!f.operator.startsWith('IS ')&&<><Select size="compact" label="Value type" value={f.kind} options={['text','number'].map(value=>({value,label:value}))} onChange={value=>patch(f.id,{kind:value as Filter['kind']})}/>{f.operator==='IN'?<textarea aria-label="IN values, one per line" placeholder="One value per line" value={f.value} onChange={e=>patch(f.id,{value:e.target.value})}/>:<Input size="compact" aria-label="Filter value" value={f.value} onChange={e=>patch(f.id,{value:e.target.value})}/>} {f.operator==='BETWEEN'&&<Input size="compact" aria-label="Upper bound" value={f.second} onChange={e=>patch(f.id,{second:e.target.value})}/>}</>}
           <Button size="compact" onClick={()=>setFilters(old=>old.filter(x=>x.id!==f.id))}>Remove</Button>
         </div>)}
+      </details>
+      <details className="hex-qb-filters"><summary>Aggregations and query options</summary>
+        {activeTables.flatMap(t=>t.columns.filter(c=>(selected[t.name]??[]).includes(c.name)).map(c=>{const key=fieldKey(t.name,c.name);const f=options.fields[key]??defaultField;return <div className="hex-qb-filter" key={key}>
+          <span>{t.name}.{c.name}</span>
+          <Select size="compact" label="Aggregate" value={f.aggregate} options={aggregates.map(value=>({value,label:value||'None'}))} onChange={value=>fieldPatch(key,{aggregate:value as FieldOption['aggregate'],group:false,having:''})}/>
+          <Checkbox size="compact" aria-label="Group by" checked={f.group} disabled={!!f.aggregate} onChange={()=>fieldPatch(key,{group:!f.group})}/><span>Group by</span>
+          <Input size="compact" aria-label="Column alias" placeholder="Alias" value={f.alias} onChange={e=>fieldPatch(key,{alias:e.target.value})}/>
+          <Select size="compact" label="Sort" value={f.sort} options={['','ASC','DESC'].map(value=>({value,label:value||'None'}))} onChange={value=>fieldPatch(key,{sort:value as FieldOption['sort']})}/>
+          {f.aggregate&&<Input size="compact" aria-label="HAVING minimum" placeholder="HAVING ≥" value={f.having} onChange={e=>fieldPatch(key,{having:e.target.value})}/>}
+        </div>;}))}
+        <div className="hex-qb-filter"><Checkbox size="compact" aria-label="Distinct" checked={options.distinct} onChange={()=>setOptions(o=>({...o,distinct:!o.distinct}))}/><span>DISTINCT</span><Input size="compact" aria-label="Limit" placeholder="LIMIT" value={options.limit} onChange={e=>setOptions(o=>({...o,limit:e.target.value}))}/><Input size="compact" aria-label="Offset" placeholder="OFFSET" value={options.offset} onChange={e=>setOptions(o=>({...o,offset:e.target.value}))}/></div>
       </details>
       <div className="hex-qb-preview"><h3>SQL preview</h3><pre>{sql}</pre></div>
       <footer>{schema&&available?`Database: ${schema}`:'No database selected'} · {nodes.length} tables · Read-only design workspace</footer>
