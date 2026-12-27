@@ -1,0 +1,25 @@
+import type {Field,Kind} from './generator';
+export type Metadata={tables:(string|null)[][];columns:(string|null)[][];keys:(string|null)[][]};
+const identifier=/^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
+export function mapTable(meta:Metadata,table:string){
+ const fields:Field[]=[], skipped:string[]=[],blocked:string[]=[];
+ const fk=new Set(meta.keys.filter(r=>r[0]===table).map(r=>r[2]));
+ for(const [,name,raw,definition,nullable,key,extra,def] of meta.columns.filter(r=>r[0]===table)){
+  if(!name)continue;
+  const optional=nullable==='YES'||def!==null;
+  if(/auto_increment|virtual generated|stored generated|persistent generated/i.test(extra??'')){skipped.push(`${name}: server generated`);continue;}
+  let kind:Kind|undefined;
+  const type=raw?.toLowerCase(), n=name.toLowerCase();
+  const length=Number(/\((\d+)\)/.exec(definition??'')?.[1]??0);
+  if(identifier.test(name)&&!fk.has(name)&&!key&&!/zerofill/i.test(definition??'')){
+   if(type==='tinyint'&&length===1)kind='boolean';
+   else if(['smallint','mediumint','int','bigint'].includes(type??''))kind='integer';
+   else if(type==='date')kind='date';
+   else if(['text','mediumtext','longtext'].includes(type??'')||(['varchar','char'].includes(type??'')&&length>=32))kind=n.includes('email')&& (length>=64||type?.includes('text'))?'email':n.includes('city')?'city':n.includes('first_name')?'first_name':n.includes('last_name')?'last_name':n.includes('name')?'full_name':'text';
+  }
+  if(kind)fields.push({name,kind});else (optional?skipped:blocked).push(`${name}: ${fk.has(name)?'foreign key':key?'indexed/key column':'unsupported type or size'}`);
+ }
+ if(!fields.length)blocked.push('No safely mapped columns.');
+ if(fields.length>32)blocked.push('More than 32 mapped columns.');
+ return {fields,skipped,blocked};
+}
