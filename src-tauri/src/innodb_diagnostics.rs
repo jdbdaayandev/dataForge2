@@ -8,7 +8,7 @@ pub struct DiagnosticResult { columns: Vec<String>, rows: Vec<Vec<String>>, trun
 fn statement(view: &str) -> Result<&'static str, String> {
     match view {
         "engine" => Ok("SHOW ENGINE INNODB STATUS"),
-        "transactions" => Ok("SELECT CAST(trx_id AS CHAR), CAST(trx_state AS CHAR), CAST(trx_started AS CHAR), CAST(trx_mysql_thread_id AS CHAR), CAST(trx_rows_locked AS CHAR), CAST(trx_rows_modified AS CHAR) FROM information_schema.INNODB_TRX ORDER BY trx_started LIMIT 1001"),
+        "transactions" => Ok("SELECT CAST(trx_id AS CHAR), CAST(trx_state AS CHAR), CAST(trx_started AS CHAR), CAST(trx_mysql_thread_id AS CHAR), CAST(trx_rows_locked AS CHAR), CAST(trx_rows_modified AS CHAR), CAST(TIMESTAMPDIFF(SECOND, trx_started, NOW()) AS CHAR) FROM information_schema.INNODB_TRX ORDER BY trx_started LIMIT 1001"),
         "legacy_waits" => Ok("SELECT CAST(requesting_trx_id AS CHAR), CAST(blocking_trx_id AS CHAR), CAST(requested_lock_id AS CHAR), CAST(blocking_lock_id AS CHAR) FROM information_schema.INNODB_LOCK_WAITS LIMIT 1001"),
         "modern_waits" => Ok("SELECT CAST(REQUESTING_ENGINE_TRANSACTION_ID AS CHAR), CAST(BLOCKING_ENGINE_TRANSACTION_ID AS CHAR), CAST(REQUESTING_ENGINE_LOCK_ID AS CHAR), CAST(BLOCKING_ENGINE_LOCK_ID AS CHAR) FROM performance_schema.data_lock_waits WHERE ENGINE = 'INNODB' LIMIT 1001"),
         _ => Err("Invalid diagnostics view.".into()),
@@ -32,7 +32,7 @@ pub async fn database_innodb_diagnostics(window: tauri::WebviewWindow, connectio
     use sqlx::Row;
     let columns: Vec<String> = match view.as_str() {
         "engine" => vec!["Type", "Name", "Status"],
-        "transactions" => vec!["Transaction", "State", "Started", "Thread", "Rows locked", "Rows modified"],
+        "transactions" => vec!["Transaction", "State", "Started", "Thread", "Rows locked", "Rows modified", "Age (s)"],
         _ => vec!["Waiting transaction", "Blocking transaction", "Requested lock", "Blocking lock"],
     }.into_iter().map(str::to_owned).collect();
     let mut truncated = raw.len() > 1000;

@@ -2,3 +2,7 @@
 .hex-innodb-table th:first-child{width:auto}
 .hex-innodb-output{flex:1;min-height:0;overflow:auto;padding:12px}
 .hex-innodb-output pre{margin:0;font-family:monospace;font-size:12px;line-height:1.5;color:var(--app-foreground);white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+.hex-innodb-summary{display:flex;flex-wrap:wrap;gap:8px 16px;padding:8px 12px;border-bottom:1px solid var(--app-border);font-size:12px;color:var(--app-foreground)}
+.hex-innodb-deadlock{max-height:35%;overflow:auto;flex-shrink:0}
+.hex-innodb-deadlock pre{width:100%;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
+.hex-innodb-aged{color:var(--app-warning,var(--app-foreground));font-weight:600}
