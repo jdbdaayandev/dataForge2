@@ -1,4 +1,4 @@
-.hex-model{display:flex;flex:1;min-width:0;min-height:0;flex-direction:column;background:var(--app-background);color:var(--app-foreground);font-size:12px}.hex-model header,.hex-model-toolbar,.hex-model footer{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--app-border);flex-wrap:wrap}.hex-model-spacer{flex:1}.hex-model-toolbar input{width:160px;padding:5px 8px;border:1px solid var(--app-border);border-radius:4px;background:transparent;color:inherit}.hex-model-canvas{position:relative;flex:1;min-height:0;--xy-background-pattern-dots-color-default:var(--app-border);--xy-edge-stroke-default:var(--app-primary);--xy-controls-button-background-color-default:var(--app-background);--xy-controls-button-color-default:var(--app-foreground);--xy-controls-button-border-color-default:var(--app-border);--xy-minimap-background-color-default:var(--app-background)}.hex-model-table{width:200px;border:1px solid var(--app-border);border-radius:5px;background:var(--app-background);color:var(--app-foreground);overflow:visible}.hex-model-table.selected{outline:2px solid var(--app-primary)}.hex-model-table strong,.hex-model-table>div:not(.react-flow__handle){display:block;padding:8px 10px}.hex-model-table strong{border-bottom:1px solid var(--app-border)}.hex-model-empty{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);pointer-events:none}.hex-model footer{border-bottom:0;border-top:1px solid var(--app-border)}
+.hex-model{display:flex;flex:1;min-width:0;min-height:0;flex-direction:column;background:var(--app-background);color:var(--app-foreground);font-size:12px}.hex-model > header,.hex-model-toolbar,.hex-model > footer{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--app-border);flex-wrap:wrap}.hex-model-spacer{flex:1}.hex-model-toolbar input{width:160px;padding:5px 8px;border:1px solid var(--app-border);border-radius:4px;background:transparent;color:inherit}.hex-model-canvas{position:relative;flex:1;min-height:0;--xy-background-pattern-dots-color-default:var(--app-border);--xy-edge-stroke-default:var(--app-primary);--xy-controls-button-background-color-default:var(--app-background);--xy-controls-button-color-default:var(--app-foreground);--xy-controls-button-border-color-default:var(--app-border);--xy-minimap-background-color-default:var(--app-background)}.hex-model-table{width:200px;border:1px solid var(--app-border);border-radius:5px;background:var(--app-background);color:var(--app-foreground);overflow:visible}.hex-model-table.selected{outline:2px solid var(--app-primary)}.hex-model-table strong,.hex-model-table>div:not(.react-flow__handle){display:block;padding:8px 10px}.hex-model-table strong{border-bottom:1px solid var(--app-border)}.hex-model-empty{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);pointer-events:none}.hex-model > footer{border-bottom:0;border-top:1px solid var(--app-border)}
 .hex-model-editor{display:flex;flex-direction:column;gap:10px;min-width:0;font-size:12px}.hex-model-properties{display:flex;gap:10px;flex-wrap:wrap}.hex-model-properties label{display:flex;flex-direction:column;gap:4px;flex:1;min-width:120px}.hex-model-editor input:not([type=checkbox]),.hex-model-editor select{width:100%;min-width:0;padding:5px 7px;border:1px solid var(--app-border);border-radius:4px;background:var(--app-background);color:var(--app-foreground);font:inherit;box-sizing:border-box}.hex-model-column-scroll{overflow:auto;max-height:50vh;border:1px solid var(--app-border)}.hex-model-column-scroll table{border-collapse:collapse;width:100%;min-width:850px}.hex-model-column-scroll th,.hex-model-column-scroll td{padding:5px;border-bottom:1px solid var(--app-border);text-align:left}.hex-model-column-scroll th{position:sticky;top:0;background:var(--app-background);z-index:1}.hex-model-column-scroll td:nth-child(3){width:65px}.hex-model-column-scroll td:nth-child(n+4):nth-child(-n+6){width:30px;text-align:center}.hex-model-editor p[role=alert]{color:var(--app-danger)}.hex-model-table>div:not(.react-flow__handle){overflow-wrap:anywhere;padding:5px 10px}
 .hex-model-fk label{display:flex;flex-direction:column;gap:4px}.hex-model-canvas .react-flow__edge-text{fill:var(--app-foreground)}.hex-model-canvas .react-flow__edge-textbg{fill:var(--app-background)}
 
@@ -25,3 +25,49 @@
 .hex-model-fk label { min-width: 0; overflow-wrap: anywhere; }
 .hex-model-editor input:not([type=checkbox]),.hex-model-editor select { height: 28px; }
 @media (max-width: 520px) { .hex-model-fk { grid-template-columns: minmax(0,1fr); } }
+.df-dialog[data-size="wide"]:has(.hex-model-sql){width:850px;height:fit-content;min-height:0;max-width:calc(100vw - 48px);max-height:calc(100vh - 48px);inset:0;margin:auto;overflow:hidden}
+.df-dialog:has(.hex-model-sql)[open]{display:flex;flex-direction:column}
+.df-dialog:has(.hex-model-sql)>:is(.df-dialog-header,.df-dialog-footer){flex:none}
+.df-dialog:has(.hex-model-sql)>.df-dialog-body{flex:0 1 auto;min-height:0;overflow:auto}
+.hex-model-sql{display:flex;flex-direction:column;gap:8px;font-size:12px}
+.hex-model-sql textarea{box-sizing:border-box;width:100%;height:clamp(120px,40vh,420px);resize:vertical;background:var(--app-background);color:var(--app-foreground);border:1px solid var(--app-border);border-radius:4px;padding:10px;font:12px monospace;white-space:pre;overflow:auto}
+
+/* Theme variables belong on React Flow's own root, not its parent. */
+.hex-model-canvas .react-flow {
+ --xy-background-pattern-dots-color: var(--app-border);
+ --xy-edge-stroke: var(--app-muted);
+ --xy-edge-stroke-selected: var(--app-primary);
+ --xy-controls-button-background-color: var(--app-surface);
+ --xy-controls-button-background-color-hover: var(--app-secondary);
+ --xy-controls-button-color: var(--app-foreground);
+ --xy-controls-button-color-hover: var(--app-foreground);
+ --xy-controls-button-border-color: var(--app-border);
+ --xy-minimap-background-color: var(--app-surface);
+ --xy-minimap-mask-background-color: color-mix(in srgb,var(--app-background) 65%,transparent);
+ --xy-minimap-mask-stroke-color: var(--app-muted);
+ --xy-minimap-node-background-color: var(--app-secondary);
+ --xy-minimap-node-stroke-color: var(--app-muted);
+}
+.hex-model-canvas .react-flow__controls,.hex-model-canvas .react-flow__minimap {background:var(--app-surface);border:1px solid var(--app-border);border-radius:4px;overflow:hidden;box-shadow:none}
+.hex-model-canvas .react-flow__controls-button {background:var(--app-surface);color:var(--app-foreground);fill:currentColor;border-color:var(--app-border);width:26px;height:26px}
+.hex-model-canvas .react-flow__controls-button:hover:not(:disabled){background:var(--app-secondary)}
+.hex-model-canvas .react-flow__controls-button svg{fill:currentColor}
+.hex-model-canvas .react-flow__controls-button:disabled{opacity:.45}
+.hex-model-canvas .react-flow__minimap-mask{fill:color-mix(in srgb,var(--app-background) 65%,transparent);stroke:var(--app-muted)}
+.hex-model-canvas .react-flow__minimap-node{fill:var(--app-secondary);stroke:var(--app-muted)}
+.hex-model-canvas .react-flow__attribution{background:var(--app-surface);color:var(--app-muted)}
+.hex-model-canvas .react-flow__attribution a{color:inherit}
+.hex-model-canvas .hex-model-table{background:var(--app-surface)}
+.hex-model-canvas .hex-model-table strong{background:var(--app-secondary);border-radius:4px 4px 0 0}
+/* Keep the shared dialog chrome; only override model-specific dimensions. */
+.hex-model dialog.df-dialog:has(.hex-model-editor,.hex-model-sql){height:fit-content;min-height:0;max-height:calc(100vh - 48px);max-width:calc(100vw - 48px);background:var(--app-surface);color:var(--app-foreground);box-sizing:border-box}
+.hex-model dialog.df-dialog:has(.hex-model-editor,.hex-model-sql) > .df-dialog-body{flex:0 1 auto;min-height:0;overflow:auto}
+.hex-model-editor .df-input[data-size=compact],.hex-model-editor .df-compact-select{width:100%;max-width:none;height:24px;min-height:24px;padding:0 6px;font-size:11px}
+.hex-model-toolbar .df-input[data-size=compact]{height:24px;padding:0 6px;background:var(--app-background)}
+.hex-model-column-scroll th{background:var(--app-secondary);font-weight:600}
+.hex-model-column-scroll td{background:var(--app-surface)}
+.hex-model-column-scroll th,.hex-model-column-scroll td{padding:4px 5px}
+.hex-model-editor small,.hex-model-sql small{color:var(--app-muted)}
+.hex-model-sql textarea{background:var(--app-background);color:var(--app-foreground);font-family:Consolas,monospace;font-size:12px;line-height:1.5}
+.hex-model-sql textarea:focus-visible{outline:1px solid var(--app-primary)}
+.hex-model-sql p[role=alert]{color:var(--app-warning);margin:0}
