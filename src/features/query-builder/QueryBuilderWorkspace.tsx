@@ -1,19 +1,30 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { ReactFlow, Background, Controls, Handle, Position, type Connection, useNodesState, type Node, type NodeProps } from '@xyflow/react';
 import { invoke } from '@tauri-apps/api/core';
 import { Database, Workflow, KeyRound, X } from 'lucide-react';
 import { Button, Dialog, Select, Input, Checkbox } from '../../components/ui';
 import '@xyflow/react/dist/style.css';
 import './query-builder.css';
-import {readTables,selectSql,foreignJoins,type Join,type JoinType,type Table,type Metadata} from './query-design';
-import {operators,whereSql,type Filter,type Operator} from './query-filters';
-import {aggregates,defaultField,emptyOptions,fieldKey,optionSql,type FieldOption} from './query-options';
+import {readTables,foreignJoins,type Join,type JoinType,type Table,type Metadata} from './query-design';
+import {operators,type Filter,type Operator} from './query-filters';
+import {aggregates,defaultField,emptyOptions,fieldKey,type FieldOption} from './query-options';
+import {readDesigns,writeDesigns,type SavedDesign} from './saved-designs';
+import {compileQuery} from './query-compile';
+import {useQueryRuns} from '../query/useQueryRuns';
+import QueryResultPanel from '../query/QueryResultPanel';
+import {analyzeQuery} from '../guardian/guardian.service';
+import {policyBlock,readEnvironment} from '../guardian/environment';
+import {recordActivity} from '../guardian/recovery';
+import type {QueryInput} from '../query/query.service';
+import type {WorkspaceTab} from '../workspace/useWorkspace';
+import '../query/query-execution.css';
+import '../query/sql-script.css';
 type TableNode=Node<{table:Table; selected:string[]; toggle:(column:string)=>void; remove:()=>void},'queryTable'>;
 function TableCard({data}:NodeProps<TableNode>){return <div className="hex-qb-table"><header><Database size={13}/><strong>{data.table.name}</strong><button type="button" className="nodrag" aria-label={'Remove '+data.table.name} onClick={data.remove}><X size={13}/></button></header><div className="hex-qb-columns nodrag nowheel">{data.table.columns.map(c=><div key={c.name} className="hex-qb-column"><Handle type="target" position={Position.Left} id={c.name}/><Handle type="source" position={Position.Right} id={c.name}/><Checkbox size="compact" aria-label={'Select '+c.name} checked={data.selected.includes(c.name)} onChange={()=>data.toggle(c.name)}/>{c.primary&&<KeyRound size={12}/>}<span title={c.name}>{c.name}</span><small title={c.type}>{c.type}</small></div>)}</div></div>}
 const nodeTypes={queryTable:TableCard};
 
-type Props = { onClose: () => void; connectionNames?: Record<string,string> };
-export default function QueryBuilderWorkspace({onClose,connectionNames={}}:Props) {
+type Props = { onClose: () => void; connectionNames?: Record<string,string>; onOpenQuery:(connectionId:string,database:string,sql:string)=>void };
+export default function QueryBuilderWorkspace({onClose,connectionNames={},onOpenQuery}:Props) {
   const [source,setSource]=useState('');
   const [schema,setSchema]=useState('');
   const [schemas,setSchemas]=useState<string[]>([]);
@@ -52,27 +63,91 @@ export default function QueryBuilderWorkspace({onClose,connectionNames={}}:Props
         .finally(()=>{if(active)setReading(false);});}
     return()=>{active=false;};
   },[source,schema,available,revision,setNodes]);
+  const [designs,setDesigns]=useState<SavedDesign[]>([]);
+  const [designId,setDesignId]=useState('');
+  const [designName,setDesignName]=useState('');
+  const [designMessage,setDesignMessage]=useState('');
+  const [storageReady,setStorageReady]=useState(false);
+  useEffect(()=>{try{setDesigns(readDesigns());setStorageReady(true);}catch(e){setDesignMessage(String(e));}},[]);
+  const persist=(next:SavedDesign[])=>{try{writeDesigns(next);setDesigns(next);return true;}catch(e){setDesignMessage(String(e));return false;}};
+  const saveDesign=(duplicate=false)=>{
+    const name=designName.trim();if(!name||name.length>100||!source||!schema||!nodes.length)return;
+    const id=duplicate||!designId?crypto.randomUUID():designId;
+    const item:SavedDesign={id,name,source,schema,nodes:nodes.map(n=>({id:n.id,position:n.position})),selected,joins,filters,options};
+    if(persist([...designs.filter(d=>d.id!==id),item])){setDesignId(id);setDesignMessage('Design saved locally.');}
+  };
+  const loadDesign=()=>{
+    const d=designs.find(x=>x.id===designId);if(!d)return;
+    if(d.source!==source||d.schema!==schema){setDesignMessage('Select the saved connection and database first.');return;}
+    if(d.nodes.some(n=>!tables.some(t=>t.name===n.id))){setDesignMessage('A saved table no longer exists.');return;}
+    const restored=d.nodes.map(n=>({id:n.id,type:'queryTable' as const,position:n.position,data:{table:tables.find(t=>t.name===n.id)!,selected:[],toggle:()=>{},remove:()=>{}}}));
+    const check=compileQuery(schema,restored.map(n=>n.data.table),d.selected,d.joins,d.filters,d.options);
+    if(!check.valid){setDesignMessage('Cannot load: '+check.sql);return;}
+    if(nodes.length&&!window.confirm('Replace the current query design?'))return;
+    setNodes(restored);setSelected(d.selected);setJoins(d.joins);setFilters(d.filters);setOptions(d.options);setDesignName(d.name);setDesignMessage('Design loaded.');
+  };
+  useEffect(()=>{setDesignId('');setDesignName('');},[source,schema,revision]);
   const add=(table:Table)=>{if(nodes.some(n=>n.id===table.name)||nodes.length>=20)return;
     setNodes(old=>[...old,{id:table.name,type:'queryTable',position:{x:40+(old.length%3)*280,y:40+Math.floor(old.length/3)*260},data:{table,selected:[],toggle:()=>{},remove:()=>{}}}]);};
-  const displayed=nodes.map(n=>({...n,data:{...n.data,selected:selected[n.id]??[],toggle:(column:string)=>setSelected(old=>{const current=old[n.id]??[];return {...old,[n.id]:current.includes(column)?current.filter(c=>c!==column):[...current,column]};}),remove:()=>{setNodes(old=>old.filter(x=>x.id!==n.id));setFilters(old=>old.filter(f=>f.table!==n.id));setJoins(old=>old.filter(j=>j.from!==n.id&&j.to!==n.id));setSelected(old=>{const next={...old};delete next[n.id];return next;});}}}));
+  const displayed=nodes.map(n=>({...n,data:{...n.data,selected:selected[n.id]??[],toggle:(column:string)=>setSelected(old=>{const current=old[n.id]??[];return {...old,[n.id]:current.includes(column)?current.filter(c=>c!==column):[...current,column]};}),remove:()=>{setNodes(old=>old.filter(x=>x.id!==n.id));setOptions(old=>({...old,fields:Object.fromEntries(Object.entries(old.fields).filter(([key])=>!n.data.table.columns.some(c=>fieldKey(n.id,c.name)===key)))}));setFilters(old=>old.filter(f=>f.table!==n.id));setJoins(old=>old.filter(j=>j.from!==n.id&&j.to!==n.id));setSelected(old=>{const next={...old};delete next[n.id];return next;});}}}));
   const addJoin=(j:Join)=>setJoins(old=>{
     if(j.from===j.to||!nodes.some(n=>n.id===j.from&&n.data.table.columns.some(c=>c.name===j.left))||!nodes.some(n=>n.id===j.to&&n.data.table.columns.some(c=>c.name===j.right)))return old;
     const reachable=new Set([j.from]);let changed=true;while(changed){changed=false;for(const e of old){if(reachable.has(e.from)!==reachable.has(e.to)){reachable.add(e.from);reachable.add(e.to);changed=true;}}}return reachable.has(j.to)?old:[...old,j];});
   const connect=(c:Connection)=>{if(c.sourceHandle&&c.targetHandle)addJoin({id:JSON.stringify([c.source,c.sourceHandle,c.target,c.targetHandle]),from:c.source,to:c.target,left:c.sourceHandle,right:c.targetHandle,type:'INNER'});};
   const activeTables=nodes.map(n=>n.data.table);
-  const base=selectSql(schema,activeTables,selected,joins);
-  let sql=base;
-  try{if(!base.startsWith('--'))sql=optionSql(base,whereSql(activeTables,filters),activeTables,selected,options);}catch(e){sql='-- '+(e instanceof Error?e.message:'Invalid filters');}
+  const {sql,valid}=compileQuery(schema,activeTables,selected,joins,filters,options);
+  const runId='visual-builder';
+  const runTabs=useMemo<WorkspaceTab[]>(()=>[{id:runId,kind:'query',title:'Visual Query',sql:'',connectionId:null,database:null}],[]);
+  const runs=useQueryRuns(runTabs);
+  const result=runs.states[runId];
+  const [checking,setChecking]=useState(false);
+  const [notice,setNotice]=useState('');
+  const [maximized,setMaximized]=useState(false);
+  const lock=useRef(false);
+  const current=useRef({source,schema,sql,available});
+  current.current={source,schema,sql,available};
+  const mounted=useRef(true);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
+  const busy=checking||result?.status==='running';
+  const ready=available&&!!schema&&valid&&!reading&&!loading;
+  const close=()=>{if(!lock.current&&!busy)onClose();};
+  async function execute(input:QueryInput){
+    if(lock.current||busy||!ready)return;
+    lock.current=true;setChecking(true);setNotice('');
+    try{
+      const assessment=await analyzeQuery(input.sql);
+      const now=current.current;
+      if(!mounted.current||!now.available||now.source!==input.connectionId||now.schema!==input.database||now.sql!==input.sql)return;
+      const blocked=policyBlock(readEnvironment(input.connectionId),assessment);
+      if(blocked){recordActivity(assessment,'policy-blocked');throw new Error(blocked);}
+      if(!assessment.analysisComplete||assessment.statementKind!=='SELECT'||assessment.risk!=='low'||assessment.requiresConfirmation)throw new Error('Guardian requires review. Open this SQL in the query editor to continue.');
+      recordActivity(assessment,'low-risk-run');
+      await runs.run(runId,input);
+    }catch(e){if(mounted.current)setNotice(e instanceof Error?e.message:String(e));}
+    finally{lock.current=false;if(mounted.current)setChecking(false);}
+  }
+  const matching=available&&!!result?.input&&result.input.sql===sql&&result.input.connectionId===source&&result.input.database===schema;
+  const runQuery=()=>{setMaximized(false);void execute({connectionId:source,database:schema,sql,page:1,limit:1000,resultLimit:1000,timeoutSeconds:60});};
+  const copySql=async()=>{try{await navigator.clipboard.writeText(sql);setNotice('SQL copied.');}catch{setNotice('Clipboard unavailable. Open in Query Editor instead.');}};
   const fieldPatch=(key:string,change:Partial<FieldOption>)=>setOptions(old=>({...old,fields:{...old.fields,[key]:{...defaultField,...old.fields[key],...change}}}));
   const patch=(id:string,change:Partial<Filter>)=>setFilters(old=>old.map(f=>f.id===id?{...f,...change}:f));
-  return <Dialog open title="Visual Query Builder" size="wide" onClose={onClose} footer={<Button onClick={onClose}>Close</Button>}>
+  return <Dialog open title="Visual Query Builder" size="wide" onClose={close} footer={<Button disabled={busy} onClick={close}>Close</Button>}>
     <section className="hex-query-builder">
-      <header className="hex-qb-toolbar">
+      <div className="hex-qb-design" hidden={maximized} inert={busy}><header className="hex-qb-toolbar">
         <Select size="compact" label="Connection" value={available?source:''} options={[{value:'',label:'Select connection'},...Object.entries(connectionNames).map(([value,label])=>({value,label}))]} onChange={value=>{setSchema('');setSchemas([]);setSource(value);}}/>
         <Select size="compact" label="Database" value={schema} disabled={!available||loading} options={[{value:'',label:'Select database'},...schemas.map(value=>({value,label:value}))]} onChange={setSchema}/>
         <Button size="compact" disabled={!available||loading} onClick={()=>setRevision(v=>v+1)}>Refresh databases</Button>
         {loading&&<span role="status">Reading databases…</span>}
       </header>
+      <div className="hex-qb-filter">
+        <Select size="compact" label="Saved designs" value={designId} options={[{value:'',label:'New design'},...designs.map(d=>({value:d.id,label:d.name+' · '+d.schema}))]} onChange={id=>{setDesignId(id);setDesignName(designs.find(d=>d.id===id)?.name??'');}}/>
+        <Input size="compact" aria-label="Design name" placeholder="Design name" value={designName} onChange={e=>setDesignName(e.target.value)}/>
+        <Button size="compact" disabled={!storageReady||!designId||reading||loading} onClick={loadDesign}>Load</Button>
+        <Button size="compact" disabled={!storageReady||!ready||!designName.trim()||designName.trim().length>100} onClick={()=>{if(!designId||window.confirm('Replace saved design with current canvas?'))saveDesign();}}>Save</Button>
+        <Button size="compact" disabled={!storageReady||!ready||!designName.trim()||designName.trim().length>100} onClick={()=>saveDesign(true)}>Save as copy</Button>
+        <Button size="compact" disabled={!storageReady||!designId} onClick={()=>{if(window.confirm('Delete saved design?')&&persist(designs.filter(d=>d.id!==designId))){setDesignId('');setDesignName('');setDesignMessage('Design deleted.');}}}>Delete</Button>
+        {designMessage&&<span role="status">{designMessage}</span>}
+      </div>
       {error&&<p role="alert" className="hex-qb-error">{error}</p>}
       <div className="hex-qb-main">
         <aside className="hex-qb-sidebar"><h3><Database size={14}/> Tables</h3><Input size="compact" aria-label="Search tables" placeholder="Search tables…" value={search} onChange={e=>setSearch(e.target.value)}/>{reading?<p>Reading tables…</p>:!schema?<p>Select a connection and database.</p>:<div className="hex-qb-table-list">{tables.filter(t=>t.name.toLowerCase().includes(search.toLowerCase())).map(t=><Button key={t.name} size="compact" disabled={nodes.some(n=>n.id===t.name)||nodes.length>=20} onClick={()=>add(t)}>{t.name}</Button>)}</div>}</aside>
@@ -102,7 +177,19 @@ export default function QueryBuilderWorkspace({onClose,connectionNames={}}:Props
         </div>;}))}
         <div className="hex-qb-filter"><Checkbox size="compact" aria-label="Distinct" checked={options.distinct} onChange={()=>setOptions(o=>({...o,distinct:!o.distinct}))}/><span>DISTINCT</span><Input size="compact" aria-label="Limit" placeholder="LIMIT" value={options.limit} onChange={e=>setOptions(o=>({...o,limit:e.target.value}))}/><Input size="compact" aria-label="Offset" placeholder="OFFSET" value={options.offset} onChange={e=>setOptions(o=>({...o,offset:e.target.value}))}/></div>
       </details>
-      <div className="hex-qb-preview"><h3>SQL preview</h3><pre>{sql}</pre></div>
+      <div className="hex-qb-preview"><h3>SQL preview</h3><pre>{sql}</pre></div></div>
+      <div className="hex-qb-actions">
+        <Button size="compact" variant="primary" disabled={!ready||busy} onClick={runQuery}>Run query</Button>
+        <Button size="compact" disabled={result?.status!=='running'||result.cancelling} onClick={()=>void runs.stop(runId)}>Stop</Button>
+        <Button size="compact" disabled={!ready||busy} onClick={()=>void copySql()}>Copy SQL</Button>
+        <Button size="compact" disabled={!ready||busy} onClick={()=>{onOpenQuery(source,schema,sql);onClose();}}>Open in Query Editor</Button>
+        {checking&&<span role="status">Checking / executing SQL…</span>}
+        {notice&&<span role="status">{notice}</span>}
+      </div>
+      {result&&<section className={'hex-qb-results'+(maximized?' maximized':'')}>
+        {!matching&&result.status==='success'&&<p role="status">Results belong to the previous SQL or connection. Run again to refresh.</p>}
+        <QueryResultPanel state={matching?result:{...result,input:undefined}} maximized={maximized} onToggleMaximize={()=>setMaximized(v=>!v)} pageDisabled={!matching||busy||!ready} onPage={(page,limit,count)=>{if(matching&&result.input&&result.result?.page)void execute({...result.input,page,limit,count});}}/>
+      </section>}
       <footer>{schema&&available?`Database: ${schema}`:'No database selected'} · {nodes.length} tables · Read-only design workspace</footer>
     </section>
   </Dialog>;

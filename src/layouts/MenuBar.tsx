@@ -12,11 +12,11 @@ import { type Theme } from "../hooks/useTheme";
 import { useCommands } from "../commands/CommandContext";
 import { commands, type CommandId } from "../commands/registry";
 
-type Props = {theme: Theme; setTheme: (theme: Theme) => void; sidebarVisible: boolean; connectionNames?: Record<string,string>};
+type Props = {theme: Theme; setTheme: (theme: Theme) => void; sidebarVisible: boolean; connectionNames?: Record<string,string>; builderConnections?: Record<string,string>; onBuilderQuery:(connectionId:string,database:string,sql:string)=>void};
 type Menu = "File" | "Edit" | "View" | "Database" | "Tools" | "Window" | "Help";
 const menus: Menu[] = ["File", "Edit", "View", "Database", "Tools", "Window", "Help"];
 
-export default function MenuBar({sidebarVisible,connectionNames = {}}: Props) {
+export default function MenuBar({sidebarVisible,connectionNames = {},builderConnections=connectionNames,onBuilderQuery}: Props) {
   const [builderOpen,setBuilderOpen]=useState(false);
   const [generatorOpen,setGeneratorOpen]=useState(false);
   const [comparison,setComparison]=useState<"structure"|"data"|null>(null);
@@ -53,5 +53,5 @@ export default function MenuBar({sidebarVisible,connectionNames = {}}: Props) {
         : menu === "Database" ? <>{item("database.refresh")}{item("database.backup")}{item("database.restore")}<Separator className="my-1"/>{item("database.administration")}{item("model.new")}<Separator className="my-1"/><Button variant="ghost" onClick={()=>execute(()=>setComparison("structure"))}><span/>Structure Comparison</Button><Button variant="ghost" onClick={()=>execute(()=>setComparison("data"))}><span/>Data Synchronization</Button></> : menu === "Tools" ? <>{item("data.import")}{item("data.export")}{item("query.history")}{item("query.saved")}<Separator className="my-1"/><Button variant="ghost" onClick={()=>execute(()=>setGeneratorOpen(true))}><span/>Data Generator</Button><Button variant="ghost" onClick={()=>execute(()=>setBuilderOpen(true))}><span/>Visual Query Builder</Button></> : <Button variant="ghost" disabled><span/>Undo</Button>}
       </div>}
     </div>)}
-  </nav>{builderOpen&&<Suspense fallback={null}><QueryBuilder connectionNames={connectionNames} onClose={()=>setBuilderOpen(false)}/></Suspense>}{generatorOpen&&<Suspense fallback={null}><DataGenerator connectionNames={connectionNames} onClose={()=>setGeneratorOpen(false)}/></Suspense>}{licenseOpen && <LicenseDialog onClose={() => setLicenseOpen(false)}/>}{comparison==="structure"&&<ComparisonDialog connectionNames={connectionNames} onClose={()=>setComparison(null)}/>}{comparison==="data"&&<DataSyncDialog connectionNames={connectionNames} onClose={()=>setComparison(null)}/>}</>;
+  </nav>{builderOpen&&<Suspense fallback={null}><QueryBuilder onOpenQuery={onBuilderQuery} connectionNames={builderConnections} onClose={()=>setBuilderOpen(false)}/></Suspense>}{generatorOpen&&<Suspense fallback={null}><DataGenerator connectionNames={connectionNames} onClose={()=>setGeneratorOpen(false)}/></Suspense>}{licenseOpen && <LicenseDialog onClose={() => setLicenseOpen(false)}/>}{comparison==="structure"&&<ComparisonDialog connectionNames={connectionNames} onClose={()=>setComparison(null)}/>}{comparison==="data"&&<DataSyncDialog connectionNames={connectionNames} onClose={()=>setComparison(null)}/>}</>;
 }

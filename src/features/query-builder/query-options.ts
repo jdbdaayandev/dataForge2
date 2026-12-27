@@ -16,7 +16,7 @@ export function optionSql(base:string,where:string,tables:Table[],selected:Recor
  for(const f of fields){if(!aggregates.includes(f.aggregate)||!['','ASC','DESC'].includes(f.sort))throw new Error('Invalid field option');if(f.aggregate&&f.group)throw new Error('Aggregate columns cannot be grouped');if(grouped&&!f.aggregate&&!f.group)throw new Error('Group every non-aggregate selected column');if(f.alias){if(f.alias.length>64||aliases.has(f.alias.toLowerCase()))throw new Error('Invalid or duplicate alias');aliases.add(f.alias.toLowerCase());}if(f.having&&(!f.aggregate||! /^-?\d{1,35}(\.\d{1,30})?$/.test(f.having)))throw new Error('HAVING requires an aggregate and numeric threshold');}
  const expr=(f:typeof fields[number])=>f.aggregate?`${f.aggregate}(${f.col})`:f.col;
  const from=base.indexOf('\nFROM ');if(from<0)throw new Error('Invalid base query');
- let sql='SELECT '+(options.distinct?'DISTINCT ':'')+'\n  '+fields.map(f=>expr(f)+(f.alias?' AS '+q(f.alias):'')).join(',\n  ')+base.slice(from,-1)+where;
+ let sql='SELECT'+(options.distinct?' DISTINCT':'')+'\n  '+fields.map(f=>expr(f)+(f.alias?' AS '+q(f.alias):'')).join(',\n  ')+base.slice(from,-1)+where;
  const group=fields.filter(f=>f.group);if(group.length)sql+='\nGROUP BY '+group.map(f=>f.col).join(', ');
  const having=fields.filter(f=>f.having);if(having.length)sql+='\nHAVING '+having.map(f=>expr(f)+' >= '+f.having).join(' AND ');
  const sort=fields.filter(f=>f.sort);if(sort.length)sql+='\nORDER BY '+sort.map(f=>expr(f)+' '+f.sort).join(', ');

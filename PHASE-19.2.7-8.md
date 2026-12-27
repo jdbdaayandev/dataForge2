@@ -1,0 +1,4 @@
+# Hexora — Visual Query Builder 19.2.7–19.2.8
+Copy the included src and tests folders into the project root, replacing matching files. No new dependencies. The builder uses connected sessions only. Run query uses the existing execution engine, with Guardian low-risk SELECT checks; queries requiring confirmation must be opened in the query editor. Results are associated with the executed SQL; changing the design disables server paging/direct export of the previous result. Loaded-row export remains available. The dialog cannot close while a run is active; use Stop and wait for completion.
+
+Run `npm run typecheck`, `npx vitest run tests/visual-query-compile.test.ts`, then `npm run tauri dev`. Test a connected database, invalid filters, joins, grouping, copy, editor transfer, pagination, sorting, export, cancellation and disconnected sessions. Full project typecheck and live database tests were not possible from the frontend-only archive.
