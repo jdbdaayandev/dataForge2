@@ -5,7 +5,10 @@
 /* Model dialogs: keep the shared shell and size presets, without forcing empty height. */
 .df-dialog[data-size="wide"]:has(.hex-model-table-editor),
 .df-dialog[data-size="default"]:has(.hex-model-fk) {
-  height: auto;
+  height: fit-content;
+  min-height: 0;
+  inset: 0;
+  margin: auto;
   max-height: calc(100vh - 48px);
   max-width: calc(100vw - 48px);
   overflow: hidden;
