@@ -3,17 +3,18 @@ import { Button } from '../../components/ui';
 import { executeQuery } from '../query/query.service';
 import type { Connection } from '../explorer/connectionStore';
 import './administration.css';
-import { Server, Users, RefreshCw, Activity, SlidersHorizontal, Gauge } from 'lucide-react';
+import { Server, Users, RefreshCw, Activity, SlidersHorizontal, Gauge, ChartLine } from 'lucide-react';
 import UserManagement from './UserManagement';
 import ProcessMonitor from './ProcessMonitor';
 import ServerVariables from './ServerVariables';
 import ServerStatus from './ServerStatus';
+import PerformanceDashboard from './PerformanceDashboard';
 
 type Snapshot = { version: string; account: string; hostname: string; uptime: string; threads_connected: string; threads_running: string; max_connections: string };
 const empty: Snapshot = {version:'—',account:'—',hostname:'—',uptime:'—',threads_connected:'—',threads_running:'—',max_connections:'—'};
 const labels: Record<keyof Snapshot,string> = {version:'Server version',account:'Authenticated account',hostname:'Server hostname',uptime:'Uptime (seconds)',threads_connected:'Connected threads',threads_running:'Running threads',max_connections:'Maximum connections'};
 export default function AdministrationWorkspace({connection}:{connection:Connection}) {
- const [section,setSection]=useState<'overview'|'users'|'processes'|'variables'|'status'>('overview');
+ const [section,setSection]=useState<'overview'|'users'|'processes'|'variables'|'status'|'performance'>('overview');
  const [snapshot,setSnapshot]=useState<Snapshot>(empty);
  const [revision,setRevision]=useState(0);
  const [loading,setLoading]=useState(true);
@@ -43,8 +44,9 @@ export default function AdministrationWorkspace({connection}:{connection:Connect
  <Button variant="ghost" aria-pressed={section==='processes'} onClick={()=>setSection('processes')}><Activity size={15}/>Processes</Button>
  <Button variant="ghost" aria-pressed={section==='variables'} onClick={()=>setSection('variables')}><SlidersHorizontal size={15}/>Server Variables</Button>
  <Button variant="ghost" aria-pressed={section==='status'} onClick={()=>setSection('status')}><Gauge size={15}/>Server Status</Button>
+ <Button variant="ghost" aria-pressed={section==='performance'} onClick={()=>setSection('performance')}><ChartLine size={15}/>Performance</Button>
  </nav></aside>
- <div className="hex-admin-content">{section==='users'?<UserManagement key={connection.id} connectionId={connection.id}/>:section==='processes'?<ProcessMonitor key={connection.id} connectionId={connection.id}/>:section==='variables'?<ServerVariables key={connection.id} connectionId={connection.id}/>:section==='status'?<ServerStatus key={connection.id} connectionId={connection.id}/>:<section className="hex-admin-users" aria-busy={loading}>
+ <div className="hex-admin-content">{section==='users'?<UserManagement key={connection.id} connectionId={connection.id}/>:section==='processes'?<ProcessMonitor key={connection.id} connectionId={connection.id}/>:section==='variables'?<ServerVariables key={connection.id} connectionId={connection.id}/>:section==='status'?<ServerStatus key={connection.id} connectionId={connection.id}/>:section==='performance'?<PerformanceDashboard key={connection.id} connectionId={connection.id}/>:<section className="hex-admin-users" aria-busy={loading}>
  <div className="hex-admin-heading"><h2>Server overview</h2><Button size="compact" disabled={loading} onClick={()=>setRevision(v=>v+1)}><RefreshCw size={14}/>Refresh</Button></div>
  {loading&&<p role="status">Loading server statistics…</p>}{error&&<p role="alert">Unable to refresh server overview: {error}</p>}
  <div className="hex-admin-account-table"><table><thead><tr><th>Property</th><th>Value</th></tr></thead><tbody>{(Object.keys(labels) as (keyof Snapshot)[]).map(key=><tr key={key}><td>{labels[key]}</td><td>{snapshot[key]}</td></tr>)}</tbody></table></div>

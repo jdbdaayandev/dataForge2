@@ -1,0 +1,8 @@
+.hex-performance{min-height:0;overflow:hidden}
+.hex-perf-body{flex:1;min-height:0;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:10px}
+.hex-perf-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}
+.hex-perf-chart{display:flex;flex-direction:column;gap:6px;border:1px solid var(--app-border);border-radius:4px;padding:10px;min-width:0;background:var(--app-surface)}
+.hex-perf-chart small,.hex-perf-note{font-size:11px;color:var(--app-muted)}
+.hex-perf-chart strong{font-size:16px;font-variant-numeric:tabular-nums;color:var(--app-foreground)}
+.hex-perf-chart svg{width:100%;height:auto;color:var(--app-primary)}
+.hex-perf-note{padding:6px 12px}
