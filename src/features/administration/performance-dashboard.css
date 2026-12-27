@@ -6,3 +6,5 @@
 .hex-perf-chart strong{font-size:16px;font-variant-numeric:tabular-nums;color:var(--app-foreground)}
 .hex-perf-chart svg{width:100%;height:auto;color:var(--app-primary)}
 .hex-perf-note{padding:6px 12px}
+
+.hex-perf-subheading{margin:4px 0 0;font-size:12px;font-weight:600;color:var(--app-foreground)}

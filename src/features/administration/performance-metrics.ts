@@ -12,3 +12,21 @@ export function rate(previous:Sample|undefined,current:Sample,key:string):number
 export function ratio(a:number|undefined,b:number|undefined):number|null {
  return a===undefined||b===undefined||b<=0?null:100*a/b;
 }
+
+/** Interval efficiency, not lifetime averages. Missing/reset counters stay unknown. */
+export function intervalRatio(previous:Sample|undefined,current:Sample,numerator:string,denominator:string,invert=false):number|null {
+ const a=rate(previous,current,numerator),b=rate(previous,current,denominator);
+ if(a===null||b===null||b<=0||a>b)return null;
+ return 100*(invert?1-a/b:a/b);
+}
+export function advancedMetrics(previous:Sample|undefined,current:Sample){
+ return {
+  bufferHit:intervalRatio(previous,current,'innodb_buffer_pool_reads','innodb_buffer_pool_read_requests',true),
+  threadHit:intervalRatio(previous,current,'threads_created','connections',true),
+  diskTemp:intervalRatio(previous,current,'created_tmp_disk_tables','created_tmp_tables'),
+  slow:rate(previous,current,'slow_queries'),
+  locks:rate(previous,current,'table_locks_waited'),
+  aborted:rate(previous,current,'aborted_connects'),
+  abortedClients:rate(previous,current,'aborted_clients'),
+ };
+}
