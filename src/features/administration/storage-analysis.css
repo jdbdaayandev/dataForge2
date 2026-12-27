@@ -11,3 +11,6 @@
 .hex-storage-grid td:nth-child(n+4),.hex-storage-grid th:nth-child(n+4){text-align:right;font-variant-numeric:tabular-nums}
 .hex-storage-grid tr:hover td{background:var(--app-secondary)}
 .hex-storage-empty{flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0}
+
+.hex-storage-grid td:nth-child(9),.hex-storage-grid th:nth-child(9){text-align:left}
+.hex-storage .hex-admin-user-toolbar{flex-wrap:wrap}

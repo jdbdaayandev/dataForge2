@@ -12,6 +12,19 @@ fn identifier(s: &str) -> bool { !s.is_empty() && s.len() <= 64 && s.bytes().all
 fn allowed_schema(s: &str) -> bool { identifier(s) && !["mysql","sys","information_schema","performance_schema"].contains(&s.to_ascii_lowercase().as_str()) }
 fn operation(s: &str) -> Result<&'static str,String> { match s { "analyze"=>Ok("ANALYZE"), "check"=>Ok("CHECK"), "optimize"=>Ok("OPTIMIZE"), "repair"=>Ok("REPAIR"), _=>Err("Invalid maintenance operation.".into()) } }
 fn repairable(s: &str) -> bool { s.eq_ignore_ascii_case("MyISAM") || s.eq_ignore_ascii_case("Aria") }
+// Fail closed when the server does not explicitly report success.
+fn reported_ok(messages: &[Vec<String>]) -> bool {
+    let mut ok = false;
+    for row in messages {
+        if row.len() != 4 { return false; }
+        if row[2].eq_ignore_ascii_case("error") || row[2].eq_ignore_ascii_case("warning") { return false; }
+        if row[2].eq_ignore_ascii_case("status") {
+            if !row[3].trim().eq_ignore_ascii_case("OK") { return false; }
+            ok = true;
+        }
+    }
+    ok
+}
 const TABLES: &str = "SELECT CAST(TABLE_SCHEMA AS CHAR), CAST(TABLE_NAME AS CHAR), CAST(ENGINE AS CHAR) FROM information_schema.TABLES WHERE TABLE_TYPE='BASE TABLE' AND LOWER(TABLE_SCHEMA) NOT IN ('mysql','sys','information_schema','performance_schema')";
 #[tauri::command]
 pub async fn database_maintenance_tables(window: tauri::WebviewWindow, connection_id: String) -> Result<Vec<TableInfo>,String> {
@@ -46,8 +59,23 @@ pub async fn database_maintenance_run(window: tauri::WebviewWindow, connection_i
    for row in rows {let mut cells=Vec::new();for i in 0..4 {let v:Option<Vec<u8>>=row.try_get(i).map_err(|_|"Unable to decode maintenance result.")?;cells.push(v.map(|v|String::from_utf8_lossy(&v).chars().take(4096).collect()).unwrap_or_default());}messages.push(cells);}
    Ok::<_,&str>(messages)
   }).await;
-  match result {Ok(Ok(messages))=>outcomes.push(Outcome{table,messages,error:None}),Ok(Err(e))=>{outcomes.push(Outcome{table,messages:vec![],error:Some(e.into())});break;},Err(_)=>{outcomes.push(Outcome{table,messages:vec![],error:Some("Timed out; server operation may still be running. Remaining tables not attempted.".into())});break;}}
+  match result {Ok(Ok(messages))=>{let ok=reported_ok(&messages);outcomes.push(Outcome{table,messages,error:if ok {None} else {Some("Server results require review. Remaining tables not attempted.".into())}});if !ok {break;}},Ok(Err(e))=>{outcomes.push(Outcome{table,messages:vec![],error:Some(e.into())});break;},Err(_)=>{outcomes.push(Outcome{table,messages:vec![],error:Some("Timed out; server operation may still be running. Remaining tables not attempted.".into())});break;}}
  }
  Ok(outcomes)
 }
 #[cfg(test)] mod tests {use super::*;#[test]fn guards(){assert!(operation("drop").is_err());assert!(!allowed_schema("MYSQL"));assert!(!identifier("a`"));assert!(identifier("test_table"));assert!(!repairable("InnoDB"));assert!(repairable("Aria"));}}
+
+#[cfg(test)]
+mod result_guard_tests {
+    use super::*;
+    fn row(kind: &str, message: &str) -> Vec<String> { vec!["db.t".into(), "analyze".into(), kind.into(), message.into()] }
+    #[test] fn requires_explicit_success() {
+        assert!(reported_ok(&[row("status", "OK")]));
+        assert!(reported_ok(&[row("note", "Recreating table"), row("status", "OK")]));
+        assert!(!reported_ok(&[]));
+        assert!(!reported_ok(&[row("status", "Failed")]));
+        assert!(!reported_ok(&[row("warning", "Review"), row("status", "OK")]));
+        assert!(!reported_ok(&[row("error", "Denied"), row("status", "OK")]));
+        assert!(!reported_ok(&[vec!["invalid".into()]]));
+    }
+}
