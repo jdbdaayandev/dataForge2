@@ -1,3 +1,4 @@
+import {validateReferencePlan,validatedRows} from './reference-validation';
 import type {Cell,Config} from './generator';
 import {references,type Reference,type QueryResult} from './foreign-keys';
 import {suggestRelationships} from './logical-relationships';
@@ -16,7 +17,7 @@ export function dependencies(meta:Metadata,refs:Reference[],schema:string):Depen
  }}return out;
 }
 export async function loadDependentReferences(meta:Metadata,c:Config,edges:Dependency[],query:(sql:string)=>Promise<QueryResult>,cancelled:()=>boolean){
- const refs=references(meta,c.table);const pools:{indices:number[];values:string[][]}[]=[];const remaining=new Set(refs.map(r=>r.column));
+ const refs=references(meta,c.table);validateReferencePlan(c,refs,edges);const pools:{indices:number[];values:string[][]}[]=[];const remaining=new Set(refs.map(r=>r.column));
  while(remaining.size){const group=new Set<string>([remaining.values().next().value!]);let changed=true;while(changed){changed=false;for(const e of edges)if(group.has(e.child)||group.has(e.parent)){for(const n of [e.child,e.parent])if(!group.has(n)){group.add(n);changed=true;}}}
  const members=refs.filter(r=>group.has(r.column));for(const n of group)remaining.delete(n);
  const aliases=new Map(members.map((r,i)=>[r.column,'r'+i]));const col=(n:string,k:string)=>{const a=aliases.get(n);if(!a)throw Error('Unknown dependency');return a+'.'+ident(k);};
@@ -26,6 +27,6 @@ export async function loadDependentReferences(meta:Metadata,c:Config,edges:Depen
  if(cancelled())throw Error('Reference loading cancelled');
  const result=await query(`SELECT ${keys.map(k=>'CAST('+k+' AS CHAR)').join(', ')} FROM ${members.map(r=>ident(r.schema)+'.'+ident(r.table)+' AS '+aliases.get(r.column)).join(', ')} WHERE ${conditions.join(' AND ')} ORDER BY ${keys.join(', ')} LIMIT 1000`);
  if(result.truncated)throw Error('Reference query truncated');const values=result.rows.map(row=>{if(row.length!==indices.length)throw Error('Invalid reference tuple');return row.map(v=>{if(v.kind!=='text'||typeof v.value!=='string'||! /^-?\d{1,20}$/.test(v.value))throw Error('Unsupported reference value');return v.value;});});if(!values.length)throw Error('No valid reference combinations for '+members.map(r=>r.column).join(', '));pools.push({indices,values});
- }return (rows:Iterable<Cell[]>)=>sampleTuples(rows,pools,c.seed);
+ }return (rows:Iterable<Cell[]>)=>validatedRows(sampleTuples(rows,pools,c.seed),pools);
 }
 export function* sampleTuples(rows:Iterable<Cell[]>,pools:{indices:number[];values:string[][]}[],seed:number):Generator<Cell[]>{let state=(seed^0x51f15e)>>>0;for(const row of rows){const next=[...row];for(const p of pools){state=(Math.imul(state,1664525)+1013904223)>>>0;const tuple=p.values[Math.floor(state/4294967296*p.values.length)];p.indices.forEach((index,i)=>{next[index]=tuple[i];});}yield next;}}
