@@ -14,7 +14,11 @@ export function mapTable(meta:Metadata,table:string){
   const type=raw?.toLowerCase(), n=name.toLowerCase();
   const length=Number(/\((\d+)\)/.exec(definition??'')?.[1]??0);
   if(identifier.test(name)&&!fk.has(name)&&!key&&!/zerofill/i.test(definition??'')){
-   if(type==='tinyint'&&length===1)kind='boolean';
+   if(/^(password|passwd|password_hash|user_password|pwd)$/.test(n)){
+    if(['text','mediumtext','longtext'].includes(type??'')||(['varchar','char'].includes(type??'')&&length>=60))kind='bcrypt_test_password';
+    else {blocked.push(`${name}: bcrypt requires at least 60 characters; configure a compatible test credential.`);continue;}
+   }else if(/^(username|user_name|login_name)$/.test(n)&&(['text','mediumtext','longtext'].includes(type??'')||(['varchar','char'].includes(type??'')&&length>=18)))kind='username';
+   else if(type==='tinyint'&&length===1)kind='boolean';
    else if(['smallint','mediumint','int','bigint'].includes(type??''))kind='integer';
    else if(type==='date')kind='date';
    else if(['text','mediumtext','longtext'].includes(type??'')||(['varchar','char'].includes(type??'')&&length>=32))kind=n.includes('email')&& (length>=64||type?.includes('text'))?'email':n.includes('city')?'city':n.includes('first_name')?'first_name':n.includes('last_name')?'last_name':n.includes('name')?'full_name':'text';
