@@ -1,11 +1,17 @@
 use crate::database::pool;
-use std::time::Duration;
 use sqlx::Row;
+use std::time::Duration;
 #[tauri::command]
-pub async fn database_model_reverse(window: tauri::WebviewWindow, connection_id: String, schema: Option<String>) -> Result<serde_json::Value,String> {
- if window.label() != "main" { return Err("Unavailable in this window.".into()); }
- let pool = pool::get(&connection_id).await?;
- tokio::time::timeout(Duration::from_secs(30), async {
+pub async fn database_model_reverse(
+    window: tauri::WebviewWindow,
+    connection_id: String,
+    schema: Option<String>,
+) -> Result<serde_json::Value, String> {
+    if window.label() != "main" {
+        return Err("Unavailable in this window.".into());
+    }
+    let pool = pool::get(&connection_id).await?;
+    tokio::time::timeout(Duration::from_secs(30), async {
  let Some(schema) = schema else {
  let rows = sqlx::query("SELECT CAST(SCHEMA_NAME AS CHAR) FROM information_schema.SCHEMATA WHERE LOWER(SCHEMA_NAME) NOT IN ('mysql','sys','information_schema','performance_schema') ORDER BY SCHEMA_NAME LIMIT 1001").fetch_all(&pool).await.map_err(|_| "Unable to list databases.")?;
  if rows.len()>1000 {return Err("Too many databases.".into());}

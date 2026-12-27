@@ -1,6 +1,6 @@
+use super::pool;
 use serde::Serialize;
 use std::time::Duration;
-use super::pool;
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -10,7 +10,10 @@ pub struct SchemaMetadata {
 }
 
 fn is_system_schema(name: &str) -> bool {
-    matches!(name, "information_schema" | "performance_schema" | "mysql" | "sys")
+    matches!(
+        name,
+        "information_schema" | "performance_schema" | "mysql" | "sys"
+    )
 }
 
 fn schema_metadata(name: String) -> SchemaMetadata {
@@ -25,8 +28,12 @@ pub async fn list_schemas(connection_id: &str) -> Result<Vec<SchemaMetadata>, St
         sqlx::query_scalar::<_, String>("SHOW DATABASES")
             .fetch_all(&pool)
             .await
-    }).await.map_err(|_| "Database metadata request timed out.".to_string())?
-      .map_err(|_| "Unable to list databases. Check connection status and permissions.".to_string())?;
+    })
+    .await
+    .map_err(|_| "Database metadata request timed out.".to_string())?
+    .map_err(|_| {
+        "Unable to list databases. Check connection status and permissions.".to_string()
+    })?;
     Ok(names.into_iter().map(schema_metadata).collect())
 }
 
@@ -74,7 +81,11 @@ pub async fn list_views(connection_id: &str, schema: &str) -> Result<Vec<String>
 }
 
 /// List routines visible to the current account without changing the session schema.
-async fn list_routines(connection_id: &str, schema: &str, routine_type: &str) -> Result<Vec<String>, String> {
+async fn list_routines(
+    connection_id: &str,
+    schema: &str,
+    routine_type: &str,
+) -> Result<Vec<String>, String> {
     let pool = pool::get(connection_id).await?;
     tokio::time::timeout(Duration::from_secs(15),
         sqlx::query_scalar::<_, String>(

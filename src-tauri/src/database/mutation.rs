@@ -3,28 +3,55 @@ use sqlx::{MySql, QueryBuilder};
 use std::collections::BTreeMap;
 
 #[derive(Deserialize)]
-#[serde(rename_all="camelCase")]
-pub struct Input { connection_id:String, database:String, table:String, operations:Vec<Operation> }
+#[serde(rename_all = "camelCase")]
+pub struct Input {
+    connection_id: String,
+    database: String,
+    table: String,
+    operations: Vec<Operation>,
+}
 type Values = BTreeMap<String, Option<String>>;
 #[derive(Deserialize)]
-#[serde(tag="kind", rename_all="camelCase")]
-enum Operation { Insert { values:Values }, Update { key:Values, values:Values, original:Values }, Delete { key:Values, original:Values } }
-fn ident(s:&str)->Result<String,String>{
-    if s.is_empty() || s.chars().count()>64 || s.contains('\0') {return Err("Invalid identifier.".into());}
-    Ok(format!("`{}`",s.replace('`',"``")))
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum Operation {
+    Insert {
+        values: Values,
+    },
+    Update {
+        key: Values,
+        values: Values,
+        original: Values,
+    },
+    Delete {
+        key: Values,
+        original: Values,
+    },
 }
-fn err(e:sqlx::Error)->String { e.to_string() }
-fn predicates(q:&mut QueryBuilder<'_,MySql>, values:&Values)->Result<(),String>{
-    for (i,(name,value)) in values.iter().enumerate(){
-        if i>0 {q.push(" AND ");}
+fn ident(s: &str) -> Result<String, String> {
+    if s.is_empty() || s.chars().count() > 64 || s.contains('\0') {
+        return Err("Invalid identifier.".into());
+    }
+    Ok(format!("`{}`", s.replace('`', "``")))
+}
+fn err(e: sqlx::Error) -> String {
+    e.to_string()
+}
+fn predicates(q: &mut QueryBuilder<'_, MySql>, values: &Values) -> Result<(), String> {
+    for (i, (name, value)) in values.iter().enumerate() {
+        if i > 0 {
+            q.push(" AND ");
+        }
         q.push(ident(name)?).push(" <=> ").push_bind(value.clone());
-    } Ok(())
+    }
+    Ok(())
 }
-pub async fn save(input:Input)->Result<(),String>{
-    if input.operations.is_empty() || input.operations.len()>1000 {return Err("Save between 1 and 1000 operations.".into());}
-    let table=format!("{}.{}",ident(&input.database)?,ident(&input.table)?);
-    let pool=super::pool::get(&input.connection_id).await?;
-    let mut tx=pool.begin().await.map_err(err)?;
+pub async fn save(input: Input) -> Result<(), String> {
+    if input.operations.is_empty() || input.operations.len() > 1000 {
+        return Err("Save between 1 and 1000 operations.".into());
+    }
+    let table = format!("{}.{}", ident(&input.database)?, ident(&input.table)?);
+    let pool = super::pool::get(&input.connection_id).await?;
+    let mut tx = pool.begin().await.map_err(err)?;
     let work:Result<(),String>=async {
         // Acquire a metadata lock before checking engine and keys.
         sqlx::query(&format!("SELECT 1 FROM {} LIMIT 0",table)).execute(&mut *tx).await.map_err(err)?;
@@ -62,5 +89,16 @@ pub async fn save(input:Input)->Result<(),String>{
             if n>1 || (n==0 && !matches!(op,Operation::Update{..})){return Err("Unexpected affected row count.".into());}
         } Ok(())
     }.await;
-    match work {Ok(())=>tx.commit().await.map_err(|e|format!("COMMIT_UNKNOWN: {}. Verify database before retrying.",e)),Err(e)=>{tx.rollback().await.map_err(|r|format!("ROLLBACK_UNKNOWN: {}. Verify database before retrying.",r))?;Err(e)}}
+    match work {
+        Ok(()) => tx
+            .commit()
+            .await
+            .map_err(|e| format!("COMMIT_UNKNOWN: {}. Verify database before retrying.", e)),
+        Err(e) => {
+            tx.rollback().await.map_err(|r| {
+                format!("ROLLBACK_UNKNOWN: {}. Verify database before retrying.", r)
+            })?;
+            Err(e)
+        }
+    }
 }

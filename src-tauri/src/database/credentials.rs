@@ -6,14 +6,21 @@ use keyring::{Entry, Error};
 const SERVICE: &str = "DataForge.Database";
 
 fn entry(id: &str) -> Result<Entry, String> {
-    if id.is_empty() || id.len() > 128 || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') {
+    if id.is_empty()
+        || id.len() > 128
+        || !id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    {
         return Err("Invalid connection ID.".into());
     }
     Entry::new(SERVICE, id).map_err(|_| "Credential storage is unavailable.".into())
 }
 
 pub fn save(id: &str, password: &str) -> Result<(), String> {
-    entry(id)?.set_password(password).map_err(|_| "Unable to save credential.".into())
+    entry(id)?
+        .set_password(password)
+        .map_err(|_| "Unable to save credential.".into())
 }
 
 pub fn load(id: &str) -> Result<Option<String>, String> {

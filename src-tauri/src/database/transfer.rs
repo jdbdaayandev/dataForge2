@@ -11,10 +11,18 @@ pub struct TransferPlan {
 }
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
-enum Direction { Import, Export }
+enum Direction {
+    Import,
+    Export,
+}
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
-enum Format { Csv, Xlsx, Json, Sql }
+enum Format {
+    Csv,
+    Xlsx,
+    Json,
+    Sql,
+}
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TransferPreview {
@@ -30,7 +38,9 @@ fn quote(name: &str) -> Result<String, String> {
     Ok(format!("`{}`", name.replace('`', "``")))
 }
 pub fn database_transfer_validate(input: TransferPlan) -> Result<TransferPreview, String> {
-    if input.connection_id.trim().is_empty() { return Err("Connection required.".into()); }
+    if input.connection_id.trim().is_empty() {
+        return Err("Connection required.".into());
+    }
     Ok(TransferPreview {
         qualified_table: format!("{}.{}", quote(&input.database)?, quote(&input.table)?),
         direction: input.direction,
@@ -41,7 +51,8 @@ pub fn database_transfer_validate(input: TransferPlan) -> Result<TransferPreview
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test] fn identifiers() {
+    #[test]
+    fn identifiers() {
         assert_eq!(quote("a`b").unwrap(), "`a``b`");
         assert!(quote("").is_err());
         assert!(quote("a\0b").is_err());
