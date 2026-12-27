@@ -1,3 +1,4 @@
+mod model_reverse;
 mod storage_analysis;
 mod table_maintenance;
 mod innodb_diagnostics;
@@ -41,6 +42,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
+        model_reverse::database_model_reverse,
         storage_analysis::database_storage_analysis,
         table_maintenance::database_maintenance_run,
         table_maintenance::database_maintenance_tables,
