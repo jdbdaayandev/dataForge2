@@ -37,7 +37,9 @@ pub async fn database_server_variables(
     let rows = match result {
         Ok(Ok(rows)) => rows,
         Ok(Err(_)) => {
-            return Err("Unable to read server variables. Check connection and permissions.".into());
+            return Err(
+                "Unable to read server variables. Check connection and permissions.".into(),
+            );
         }
         Err(_) => return Err("Server variable inspection timed out.".into()),
     };

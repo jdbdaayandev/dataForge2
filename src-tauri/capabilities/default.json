@@ -14,6 +14,10 @@
     "core:window:allow-start-dragging",
     "core:window:allow-internal-toggle-maximize",
     "core:window:allow-is-maximized",
-    "fs:default"
+    "fs:default",
+    "fs:allow-open",
+    "fs:allow-write",
+    "dialog:allow-save",
+    "dialog:default"
   ]
 }
