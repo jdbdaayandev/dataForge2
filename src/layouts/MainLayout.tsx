@@ -42,12 +42,16 @@ export default function MainLayout() {
   }, [session.sessions]);
   const { tabs, active, activate: setActive, closeTab, closeMany } = workspace;
   const [selectedConnectionId,setSelectedConnectionId] = useState("");
+  const [modelOpen,setModelOpen] = useState(false);
+  const [modelActive,setModelActive] = useState(false);
+  const openModel = () => {setAdminActive(false);setModelOpen(true);setModelActive(true);};
+  const hideModel = () => {setModelActive(false);setModelOpen(false);};
   const [adminActive,setAdminActive] = useState(false);
   const [adminId,setAdminId] = useState<string|null>(null);
   const selectedAdmin = items.find(item=>item.id===selectedConnectionId && session.sessions[item.id]?.state==='connected');
   const adminConnection = items.find(item=>item.id===adminId && session.sessions[item.id]?.state==='connected');
   useEffect(()=>{if(adminId && !adminConnection){setAdminId(null);setAdminActive(false);}},[adminId,adminConnection]);
-  const newTab = () => { setAdminActive(false); const current = tabs.find(t => t.id === active); workspace.newQuery(current ? current.connectionId : selectedConnectionId || null, current?.database ?? null); };
+  const newTab = () => { setModelActive(false); setAdminActive(false); const current = tabs.find(t => t.id === active); workspace.newQuery(current ? current.connectionId : selectedConnectionId || null, current?.database ?? null); };
   const activeQuery = tabs.find(t => t.id === active);
   const statusConnectionId = activeQuery ? activeQuery.connectionId : selectedConnectionId;
   const modal = useRef<HTMLDialogElement>(null);
@@ -59,10 +63,12 @@ export default function MainLayout() {
   const toolbarHandlers=useToolbarHandlers(id=>session.sessions[id]?.state==='connected',sidebarVisible);
   const handlers: CommandHandlers = {
     ...toolbarHandlers,
-    ...(selectedAdmin ? {'database.administration':()=>{setAdminId(selectedAdmin.id);setAdminActive(true);}} : {}),
+    'model.new': openModel,
+    ...(selectedAdmin ? {'database.administration':()=>{setModelActive(false);setAdminId(selectedAdmin.id);setAdminActive(true);}} : {}),
     'query.new': newTab,
-    ...(adminActive && adminConnection ? {'tab.close':()=>{setAdminId(null);setAdminActive(false);}} : active!=="home" ? {'tab.close':()=>closeTab(active)} : {}),
-    ...(tabs.length ? {'tab.closeAll':()=>closeMany(null),'tab.closeOthers':()=>closeMany(active), 'tab.next':()=>{setAdminActive(false);workspace.nextTab();}, 'tab.previous':()=>{setAdminActive(false);workspace.previousTab();}, 'tab.home':()=>{setAdminActive(false);setActive('home');}} : {}),
+    ...(modelActive ? {'tab.close':hideModel} : adminActive && adminConnection ? {'tab.close':()=>{setAdminId(null);setAdminActive(false);}} : active!=="home" ? {'tab.close':()=>closeTab(active)} : {}),
+    ...(tabs.length ? {'tab.closeAll':()=>closeMany(null),'tab.closeOthers':()=>closeMany(active), 'tab.next':()=>{setModelActive(false);setAdminActive(false);workspace.nextTab();}, 'tab.previous':()=>{setModelActive(false);setAdminActive(false);workspace.previousTab();}} : {}),
+    'tab.home':()=>{setModelActive(false);setAdminActive(false);setActive('home');},
     'connection.new': () => setEditor('new'),
     'view.sidebar': toggleSidebar,
     'view.appearance': () => setDialog('appearance'),
@@ -74,7 +80,7 @@ export default function MainLayout() {
     <TitleBar/>
     <MenuBar connectionNames={Object.fromEntries(items.map(item=>[item.id,item.name]))} theme={theme} setTheme={setTheme} sidebarVisible={sidebarVisible}/>
     {preferences.toolbar && <Toolbar sidebarVisible={sidebarVisible}/>}
-    <WorkspaceLayout preferences={preferences} selectedConnectionId={selectedConnectionId} onSelectConnection={setSelectedConnectionId} tabs={tabs} active={active} onActivate={id=>{setAdminActive(false);setActive(id);}} adminConnection={adminConnection} adminActive={adminActive && !!adminConnection} onAdminActivate={()=>setAdminActive(true)} onAdminClose={()=>{setAdminId(null);setAdminActive(false);}} onCloseTab={closeTab} onCloseMany={closeMany} onNewTab={newTab} onOpenObject={object=>{setAdminActive(false);workspace.openObject(object);}} onCloseDatabase={workspace.closeDatabaseObjects} onNewContextQuery={(...args)=>{setAdminActive(false);workspace.newQuery(...args);}} onSql={workspace.updateSql} onDatabase={workspace.updateDatabase} onQueryConnection={workspace.updateConnection} onReorder={workspace.reorderTab} sidebarVisible={sidebarVisible} items={items} onNew={()=>setEditor("new")} sessions={session.sessions} onConnect={item=>void session.connect(item)} onDisconnect={item=>void session.disconnect(item.id).catch(e=>session.setError(String(e)))} onEdit={item=>{void session.disconnect(item.id).then(()=>setEditor(item)).catch(e=>session.setError(String(e)));}} onRemove={setRemove}/>
+    <WorkspaceLayout modelOpen={modelOpen} modelActive={modelActive} onModelActivate={openModel} onModelClose={hideModel} preferences={preferences} selectedConnectionId={selectedConnectionId} onSelectConnection={setSelectedConnectionId} tabs={tabs} active={active} onActivate={id=>{setModelActive(false);setAdminActive(false);setActive(id);}} adminConnection={adminConnection} adminActive={adminActive && !!adminConnection} onAdminActivate={()=>{setModelActive(false);setAdminActive(true);}} onAdminClose={()=>{setAdminId(null);setAdminActive(false);}} onCloseTab={closeTab} onCloseMany={closeMany} onNewTab={newTab} onOpenObject={object=>{setModelActive(false);setAdminActive(false);workspace.openObject(object);}} onCloseDatabase={workspace.closeDatabaseObjects} onNewContextQuery={(...args)=>{setModelActive(false);setAdminActive(false);workspace.newQuery(...args);}} onSql={workspace.updateSql} onDatabase={workspace.updateDatabase} onQueryConnection={workspace.updateConnection} onReorder={workspace.reorderTab} sidebarVisible={sidebarVisible} items={items} onNew={()=>setEditor("new")} sessions={session.sessions} onConnect={item=>void session.connect(item)} onDisconnect={item=>void session.disconnect(item.id).catch(e=>session.setError(String(e)))} onEdit={item=>{void session.disconnect(item.id).then(()=>setEditor(item)).catch(e=>session.setError(String(e)));}} onRemove={setRemove}/>
     {editor && <ConnectionDialog initial={editor === "new" ? undefined : editor} onClose={()=>setEditor(null)} onSave={item=>{persist(items.some(x=>x.id===item.id)?items.map(x=>x.id===item.id?item:x):[...items,item]);setEditor(null);}}/>}
     {remove && <ConfirmDialog open title="Remove connection" danger message={`Remove ${remove.name} from saved connections? No database data will be deleted. ${tabs.filter(t=>t.connectionId===remove.id).length} associated workspace tab(s) will close, including any unsaved SQL drafts.`} busy={removing} onClose={()=>setRemove(null)} onConfirm={()=>{if(removing)return;setRemoving(true);void (async()=>{try{await session.disconnect(remove.id);await databaseCredentials.remove(remove.id);persist(items.filter(x=>x.id!==remove.id));workspace.removeConnectionTabs(remove.id);if(selectedConnectionId===remove.id)setSelectedConnectionId("");setRemove(null);}catch{setStorageError("Unable to remove connection. Its saved password may already have been deleted.");setRemove(null);}finally{setRemoving(false);}})();}}/>}
     {session.prompt && <Dialog open title={`Connect to ${session.prompt.name}`} onClose={session.cancelPrompt}><form onSubmit={e=>{e.preventDefault();session.submitPrompt();}}><label htmlFor="df-session-password">Password (leave empty if none)</label><Input id="df-session-password" type="password" autoFocus autoComplete="off" value={session.password} onChange={e=>session.setPassword(e.target.value)}/><div className="dialog-actions"><Button type="button" onClick={session.cancelPrompt}>Cancel</Button><Button type="submit" variant="primary">Connect</Button></div></form></Dialog>}
