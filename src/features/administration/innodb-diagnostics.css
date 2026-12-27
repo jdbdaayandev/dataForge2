@@ -1,0 +1,4 @@
+.hex-innodb-table table{table-layout:auto;min-width:640px}
+.hex-innodb-table th:first-child{width:auto}
+.hex-innodb-output{flex:1;min-height:0;overflow:auto;padding:12px}
+.hex-innodb-output pre{margin:0;font-family:monospace;font-size:12px;line-height:1.5;color:var(--app-foreground);white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}

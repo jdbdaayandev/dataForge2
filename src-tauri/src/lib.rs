@@ -1,3 +1,4 @@
+mod innodb_diagnostics;
 mod server_status;
 mod server_variables;
 mod process_administration;
@@ -38,6 +39,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
+        innodb_diagnostics::database_innodb_diagnostics,
         server_status::database_server_status,
         server_variables::database_server_variables,
         process_administration::database_process_kill,
