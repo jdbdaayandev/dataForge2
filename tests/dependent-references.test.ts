@@ -1,0 +1,8 @@
+import {describe,it,expect} from 'vitest';
+import {dependencies,loadDependentReferences,sampleTuples} from '../src/features/generator/dependent-references';
+import type {Metadata} from '../src/features/generator/table-mapping';
+import type {Config} from '../src/features/generator/generator';
+const meta:Metadata={tables:[['users'],['lib_region'],['lib_province']],columns:[['lib_province','region_id','int','int(11)','NO','', '',null],['lib_region','id','int','int(11)','NO','PRI','',null]],keys:[['users','r','region_id','demo','lib_region','id'],['users','p','province_id','demo','lib_province','id']]};
+const c:Config={table:'users',rows:100,seed:42,fields:[{name:'region_id',kind:'integer'},{name:'province_id',kind:'integer'}]};
+const refs=[{name:'r',column:'region_id',schema:'demo',table:'lib_region',key:'id'},{name:'p',column:'province_id',schema:'demo',table:'lib_province',key:'id'}];
+describe('dependent references',()=>{it('detects logical dependency',()=>expect(dependencies(meta,refs,'demo')).toEqual([{child:'province_id',parent:'region_id',column:'region_id',logical:true}]));it('preserves tuples',()=>{const rows=[...sampleTuples(Array.from({length:100},()=>[0,0]),[{indices:[0,1],values:[['3','11'],['6','22']]}],42)];expect(rows.every(r=>r.join(',')==='3,11'||r.join(',')==='6,22')).toBe(true);});it('joins reference tables and rejects empty tuples',async()=>{await expect(loadDependentReferences(meta,c,dependencies(meta,refs,'demo'),async sql=>{expect(sql).toContain('r1.`region_id` = r0.`id`');return {rows:[]};},()=>false)).rejects.toThrow('No valid reference combinations');});});
