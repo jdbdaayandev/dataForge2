@@ -11,9 +11,9 @@ function* chunks(c:Config, names:string[], rows:Iterable<Cell[]>):Generator<Chun
  }
  if(batch.length)yield {sql:prefix+batch.join(',\n')+';\n',rows:batch.length};
 }
-export function* streamChunks(c:Config,p?:RelationPlan):Generator<Chunk>{
+export function* streamChunks(c:Config,p?:RelationPlan,rows:Iterable<Cell[]>=generate(c)):Generator<Chunk>{
  if(p){validateRelation(p);yield* chunks(p.parent,p.parent.fields.map(f=>f.name),generate(p.parent));yield* chunks(p.child,[...p.child.fields.map(f=>f.name),p.foreignKey],childRows(p));}
- else {validate(c);yield* chunks(c,c.fields.map(f=>f.name),generate(c));}
+ else {validate(c);yield* chunks(c,c.fields.map(f=>f.name),rows);}
 }
 export async function writeAll(write:(data:Uint8Array)=>Promise<number>,data:Uint8Array){
  let offset=0;while(offset<data.length){const n=await write(data.subarray(offset));if(!Number.isInteger(n)||n<=0||n>data.length-offset)throw Error('Incomplete file write.');offset+=n;}
