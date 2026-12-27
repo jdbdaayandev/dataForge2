@@ -1,0 +1,5 @@
+import {describe,it,expect} from 'vitest';
+import {changeProfiles,decodeProfiles,encodeProfiles} from '../src/features/generator/profiles';
+import type {Config} from '../src/features/generator/generator';
+const c:Config={table:'users',rows:10,seed:42,fields:[{name:'id',kind:'sequence'}]};
+describe('profiles',()=>{it('round trips and copies',()=>{const p=changeProfiles([],'save','A','',c);expect(decodeProfiles(encodeProfiles(p))).toEqual(p);expect(p[0].config.fields).not.toBe(c.fields);});it('renames, duplicates and deletes',()=>{let p=changeProfiles([],'save','A','',c);p=changeProfiles(p,'rename','B','A',c);p=changeProfiles(p,'duplicate','C','B',c);expect(changeProfiles(p,'delete','','B',c).map(x=>x.name)).toEqual(['C']);});it('rejects duplicates and malformed storage',()=>{const p=changeProfiles([],'save','A','',c);expect(()=>changeProfiles(p,'save','a','',c)).toThrow();expect(()=>decodeProfiles('{}')).toThrow();expect(()=>changeProfiles([],'save','A','',{...c,schema:'db'})).toThrow();});});
