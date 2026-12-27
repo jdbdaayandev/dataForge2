@@ -7,6 +7,7 @@ export const commandDefinitions = [
   { id: 'tab.next', label: 'Next Tab', shortcut: 'Ctrl+Tab' },
   { id: 'tab.previous', label: 'Previous Tab', shortcut: 'Ctrl+Shift+Tab' },
   { id: 'tab.home', label: 'Home Tab', shortcut: 'Ctrl+Shift+H' },
+  { id: 'query.builder', label: 'Visual Query Builder' },
   { id: 'model.new', label: 'Database Model' },
   { id: 'data.import', label: 'Import' },
   { id: 'data.export', label: 'Export' },
