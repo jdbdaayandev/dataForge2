@@ -1,3 +1,4 @@
+mod table_maintenance;
 mod innodb_diagnostics;
 mod server_status;
 mod server_variables;
@@ -39,6 +40,8 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
+        table_maintenance::database_maintenance_run,
+        table_maintenance::database_maintenance_tables,
         innodb_diagnostics::database_innodb_diagnostics,
         server_status::database_server_status,
         server_variables::database_server_variables,
