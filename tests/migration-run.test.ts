@@ -1,0 +1,6 @@
+import {describe,it,expect} from 'vitest';
+import {runMigration,type MigrationRunAdapter} from '../src/features/migration/migration-run';
+import type {StreamRequest} from '../src/features/migration/migration-stream';
+const request:StreamRequest={source:{connectionId:'a',database:'a'},target:{connectionId:'b',database:'b'},sourceTable:'t',targetTable:'t',sourceColumns:['id'],targetColumns:['id'],batchSize:1};
+function adapter(after=1n):MigrationRunAdapter{return {async verify(){},async *read(){yield ['1'];},async insert(){return 1;},async close(){},async evidence(){return {sourceSnapshotRows:1n,targetBeforeRows:0n,targetAfterRows:after,consistentCounts:true};}};}
+describe('migration orchestration',()=>{it('verifies completed tables',async()=>{expect((await runMigration([request],async()=>adapter())).status).toBe('completed');});it('stops on mismatch',async()=>{expect((await runMigration([request],async()=>adapter(0n))).status).toBe('failed');});it('rejects duplicate destinations',async()=>{await expect(runMigration([request,{...request,sourceTable:'other'}],async()=>adapter())).rejects.toThrow();});it('honors cancellation',async()=>{const c=new AbortController();c.abort();expect((await runMigration([request],async()=>adapter(),c.signal)).status).toBe('cancelled');});});

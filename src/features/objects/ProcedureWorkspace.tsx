@@ -1,3 +1,4 @@
+import ProcedureDesigner from './ProcedureDesigner';
 import ObjectDependencies from './ObjectDependencies';
 import ProcedureExecution from './ProcedureExecution';
 import ProcedureActions from './ProcedureActions';
@@ -11,6 +12,7 @@ import { mysqlObjectDriver, type ObjectDefinition } from './object.service';
 import './procedure-workspace.css';
 
 export default function ProcedureWorkspace({tab, connected}: {tab: ObjectTab; connected: boolean}) {
+    const [designer,setDesigner] = useState(false);
     const [definition, setDefinition] = useState<ObjectDefinition | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -19,7 +21,7 @@ export default function ProcedureWorkspace({tab, connected}: {tab: ObjectTab; co
     const [pane, setPane] = useState<'Definition' | 'Info' | 'Execute' | 'Dependencies'>('Definition');
     useEffect(() => {
         let active = true;
-        setDefinition(null); setError(''); setNotice(''); setBusy(connected);
+        setDesigner(false); setDefinition(null); setError(''); setNotice(''); setBusy(connected);
         if (connected) {
             void mysqlObjectDriver.readDefinition({connectionId:tab.connectionId, database:tab.database, name:tab.name, kind:'procedure'})
                 .then(value => { if (active) setDefinition(value); })
@@ -40,9 +42,11 @@ export default function ProcedureWorkspace({tab, connected}: {tab: ObjectTab; co
         <div className="hx-procedure-toolbar">
             <Button size="compact" disabled={!connected || busy} onClick={() => setRevision(v => v + 1)}><RefreshCw size={12}/>Refresh</Button>
             <Button size="compact" disabled={!connected || busy || !definition} onClick={() => void copy()}><Copy size={12}/>Copy SQL</Button>
+            <Button size="compact" disabled={!connected || busy} onClick={()=>setDesigner(v=>!v)}>Procedure Designer</Button>
             <span role="status">{notice}</span><span className="hx-procedure-mode">Read-only</span>
         </div>
-        {(pane === 'Definition' || pane === 'Info') && connected && !busy && definition && <ProcedureActions tab={tab} definition={definition} onDone={()=>{setNotice("Change applied; refresh Explorer to update the object list.");setRevision(v=>v+1);}}/>}
+        {designer && connected && !busy && <ProcedureDesigner key={tab.id} database={tab.database} onClose={()=>setDesigner(false)}/>}
+        {!designer && (pane === 'Definition' || pane === 'Info') && connected && !busy && definition && <ProcedureActions tab={tab} definition={definition} onDone={()=>{setNotice("Change applied; refresh Explorer to update the object list.");setRevision(v=>v+1);}}/>}
         <div className="hx-procedure-body">
             {!connected ? <EmptyState tone="disconnected" title="Connection unavailable"/> : busy ? <EmptyState loading title="Loading procedure definition…"/> : error ? <EmptyState tone="error" title="Unable to load procedure" description={error} onRetry={()=>setRevision(v=>v+1)}/> : definition ? pane === 'Definition' ? <DdlEditor tabId={`procedure:${tab.id}`} value={definition.ddl}/> : pane === 'Execute' ? <ProcedureExecution key={tab.id+':'+revision} tab={tab} definition={definition}/> : pane === 'Dependencies' ? <ObjectDependencies key={revision} tab={tab} kind="procedure"/> : <dl>
                 {Object.entries({'Database':definition.database,'Procedure':definition.name,'SQL mode':definition.sqlMode,'Client character set':definition.characterSetClient,'Connection collation':definition.collationConnection}).map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value ?? 'Unavailable'}</dd></div>)}

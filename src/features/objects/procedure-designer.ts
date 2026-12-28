@@ -1,0 +1,13 @@
+import {quoteObjectIdentifier as quote,validateObjectIdentity,validObjectIdentifier} from './object-identity';
+export interface ProcedureParameter {name:string;mode:string;type:string}
+export interface ProcedureDraft {database:string;name:string;parameters:ProcedureParameter[];security:string;access:string;deterministic:boolean;body:string;comment:string}
+export function generateProcedureSql(d:ProcedureDraft):string {
+ validateObjectIdentity({database:d.database,name:d.name,kind:'procedure'});
+ if(!['INVOKER','DEFINER'].includes(d.security)||!['CONTAINS SQL','NO SQL','READS SQL DATA','MODIFIES SQL DATA'].includes(d.access)) throw new Error('Invalid routine characteristics');
+ if(/[\\'\x00-\x1f\x7f]/.test(d.comment)||new TextEncoder().encode(d.comment).length>64) throw new Error('Use a plain comment of at most 64 bytes');
+ const names=new Set<string>();
+ const params=d.parameters.map(p=>{const name=p.name.toLowerCase(),type=p.type.trim().toUpperCase();if(!validObjectIdentifier(p.name)||names.has(name)||!['IN','OUT','INOUT'].includes(p.mode))throw new Error('Invalid or duplicate parameter');names.add(name);
+ if(!/^(?:(?:TINYINT|SMALLINT|MEDIUMINT|INT|INTEGER|BIGINT)(?: UNSIGNED)?|(?:DECIMAL|NUMERIC)\([1-9]\d?,\s*\d{1,2}\)(?: UNSIGNED)?|(?:VARCHAR|CHAR|VARBINARY|BINARY)\([1-9]\d{0,4}\)|DATE|DATETIME(?:\([0-6]\))?|TIMESTAMP(?:\([0-6]\))?|TIME(?:\([0-6]\))?|TEXT|BLOB|DOUBLE|FLOAT|BOOLEAN)$/.test(type))throw new Error('Unsupported parameter type');return `${p.mode} ${quote(p.name)} ${type}`;});
+ const body=d.body.trim();if(!body||/\x00|^\s*DELIMITER\b/im.test(body))throw new Error('Enter a routine body without client DELIMITER commands');
+ return `CREATE PROCEDURE ${quote(d.database)}.${quote(d.name)}(${params.join(', ')})\n${d.deterministic?'DETERMINISTIC':'NOT DETERMINISTIC'}\n${d.access}\nSQL SECURITY ${d.security}\nCOMMENT '${d.comment}'\n${body.replace(/;\s*$/,'')};`;
+}

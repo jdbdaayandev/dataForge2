@@ -7,3 +7,4 @@
 .hx-procedure-body dl>div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;padding:8px;border-bottom:1px solid var(--app-border)}
 .hx-procedure-body dd{margin:0;white-space:pre-wrap}
 .hx-procedure-form{padding:8px;display:grid;gap:8px;border-bottom:1px solid var(--app-border);max-height:45vh;overflow:auto}.hx-procedure-form label{display:flex;align-items:center;gap:8px}.hx-procedure-form input:not([type=checkbox]){background:var(--app-bg);color:inherit;border:1px solid var(--app-border);padding:4px;min-width:0}.hx-procedure-form pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:8px;border:1px solid var(--app-border)}
+.hx-view-designer textarea{background:var(--app-bg);color:inherit;border:1px solid var(--app-border);font:inherit;font-family:monospace;padding:8px;resize:vertical;min-width:0;width:100%;box-sizing:border-box}

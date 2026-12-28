@@ -1,0 +1,4 @@
+import {describe,it,expect} from 'vitest';
+import {generateProcedureSql,type ProcedureDraft} from '../src/features/objects/procedure-designer';
+const draft:ProcedureDraft={database:'db',name:'p',parameters:[{name:'id',mode:'IN',type:'BIGINT UNSIGNED'}],security:'INVOKER',access:'READS SQL DATA',deterministic:false,body:'BEGIN SELECT 1; END',comment:''};
+describe('procedure designer',()=>{it('generates compound routine',()=>expect(generateProcedureSql(draft)).toContain('IN `id` BIGINT UNSIGNED'));it('rejects duplicate parameters',()=>expect(()=>generateProcedureSql({...draft,parameters:[...draft.parameters,{name:'ID',mode:'OUT',type:'INT'}]})).toThrow());it('rejects injected type',()=>expect(()=>generateProcedureSql({...draft,parameters:[{name:'id',mode:'IN',type:'INT); DROP TABLE x'}]})).toThrow());it('rejects delimiter commands',()=>expect(()=>generateProcedureSql({...draft,body:'DELIMITER $$\nSELECT 1'})).toThrow());});

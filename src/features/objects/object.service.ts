@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 
-export type ManagedObjectKind = 'procedure' | 'function' | 'trigger' | 'event' | 'view';
+import { validateObjectIdentity, verifyObjectDefinition, type ManagedObjectKind } from './object-identity';
+export type { ManagedObjectKind } from './object-identity';
 export interface ObjectRequest {
     connectionId: string;
     database: string;
@@ -20,5 +21,11 @@ export interface ObjectManagementDriver {
     readDefinition(input: ObjectRequest): Promise<ObjectDefinition>;
 }
 export const mysqlObjectDriver: ObjectManagementDriver = {
-    readDefinition: (input) => invoke<ObjectDefinition>('database_object_definition', { input }),
+    async readDefinition(input) {
+        validateObjectIdentity(input);
+        if (!input.connectionId.trim()) throw new Error('Connection is required');
+        const result = await invoke<ObjectDefinition>('database_object_definition', { input });
+        verifyObjectDefinition(input, result);
+        return result;
+    },
 };
