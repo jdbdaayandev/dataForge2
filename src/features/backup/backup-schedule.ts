@@ -12,7 +12,7 @@ export function validateTask(t:ScheduledBackupTask):void {
  for(const v of [t.id,t.name,t.connectionId,t.database,t.directory])if(!nonempty(v))throw Error('Missing or invalid task field');
  if(!Array.isArray(t.tables)||!t.tables.length||t.tables.some(v=>!nonempty(v))||new Set(t.tables).size!==t.tables.length)throw Error('Invalid table selection');
  for(const v of [t.enabled,t.includeStructure,t.includeData,t.includeObjects,t.compressed])if(typeof v!=='boolean')throw Error('Invalid task flag');
- if(!t.includeStructure&&!t.includeData&&!t.includeObjects)throw Error('Select backup contents');
+ if((!t.includeStructure&&!t.includeData)||(t.includeObjects&&!t.includeStructure))throw Error('Select backup contents');
  validateSchedule(t.schedule);
 }
 /** First occurrence strictly after the supplied instant. Weekday 0 = Sunday. */

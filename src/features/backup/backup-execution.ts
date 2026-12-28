@@ -29,6 +29,6 @@ export class ScheduledBackupExecutor {
   const record=(entry:BackupHistoryEntry)=>{try{this.record?.(entry);}catch{console.error("Backup history could not be saved");}};
   const base={jobId:input.jobId,taskId:task.id,startedAt,destination:input.destination};
   this.active=true;
-  try{const result=await this.execute(input);record({...base,finishedAt:Math.max(startedAt,this.clock()),status:"completed",destination:result.destination,rows:result.rows,bytes:result.bytes});return result;}catch(e){record({...base,finishedAt:Math.max(startedAt,this.clock()),status:"unconfirmed"});throw e;}finally{this.active=false;}
+  try{const result=await this.execute(input);if(result.destination!==input.destination||result.tables!==input.tables.length||typeof result.rows!=="string"||typeof result.bytes!=="string"||!/^\d+$/.test(result.rows)||!/^\d+$/.test(result.bytes))throw Error("Backup receipt could not be verified");record({...base,finishedAt:Math.max(startedAt,this.clock()),status:"completed",destination:result.destination,rows:result.rows,bytes:result.bytes});return result;}catch(e){record({...base,finishedAt:Math.max(startedAt,this.clock()),status:"unconfirmed"});throw e;}finally{this.active=false;}
  }
 }

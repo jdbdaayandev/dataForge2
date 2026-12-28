@@ -17,8 +17,8 @@ export class BackupBackgroundScheduler {
    // Persist the next occurrence before invoking native I/O. A crash may skip this run, never auto-retry it.
    this.store.advance(row.task.id,due.dueAt,now);
    let event:BackgroundEvent;
-   try{const result=await this.executor.run(row.task);event={taskId:row.task.id,status:'completed',message:result.destination};}
-   catch(e){event={taskId:row.task.id,status:'failed',message:String(e)};}
+   try{const result=await this.executor.run(row.task);event={taskId:row.task.id,status:'completed',message:"Scheduled backup completed"};}
+   catch(e){event={taskId:row.task.id,status:'failed',message:"Backup outcome unconfirmed"};}
    this.report(event);
   }finally{this.ticking=false;}
  }

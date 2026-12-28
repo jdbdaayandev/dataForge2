@@ -1,0 +1,10 @@
+const { spawnSync } = require('node:child_process');
+const { readdirSync } = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+const tests = readdirSync(path.join(root, 'tests')).filter(n => /^advanced-(transfer-|column-mapping|transformation|validation|stream|import-metadata).*\.test\.ts$/.test(n)).map(n => `tests/${n}`);
+if (!tests.length) throw Error('No advanced transfer tests found.');
+const cli = require.resolve('vitest/vitest.mjs', {paths:[root]});
+const result = spawnSync(process.execPath, [cli, 'run', ...tests], {cwd:root,stdio:'inherit'});
+if(result.error) throw result.error;
+process.exitCode = result.status ?? 1;

@@ -1,4 +1,11 @@
 import { lazy, Suspense } from "react";
+const SensitiveDetector = lazy(() => import("../features/sensitive-detector/SensitiveDetector"));
+const SecurityAuditor = lazy(() => import("../features/security-auditor/SecurityAuditor"));
+const IndexAdvisor = lazy(() => import("../features/index-advisor/IndexAdvisor"));
+const HealthDashboard = lazy(() => import("../features/database-health/HealthDashboard"));
+const AutomationDashboard = lazy(() => import("../features/automation/AutomationDashboard"));
+const WorkflowDesigner = lazy(() => import("../features/automation/WorkflowDesigner"));
+const AnonymizationWizard = lazy(() => import("../features/anonymization/AnonymizationWizard"));
 const DataGenerator = lazy(() => import("../features/generator/DataGenerator"));
 import LicenseDialog from "../features/licensing/LicenseDialog";
 import ComparisonDialog from "../features/comparison/ComparisonDialog";
@@ -16,6 +23,13 @@ type Menu = "File" | "Edit" | "View" | "Database" | "Tools" | "Window" | "Help";
 const menus: Menu[] = ["File", "Edit", "View", "Database", "Tools", "Window", "Help"];
 
 export default function MenuBar({sidebarVisible,connectionNames = {}}: Props) {
+  const [sensitiveOpen,setSensitiveOpen]=useState(false);
+  const [securityOpen,setSecurityOpen]=useState(false);
+  const [indexOpen,setIndexOpen]=useState(false);
+  const [healthOpen,setHealthOpen]=useState(false);
+  const [automationOpen,setAutomationOpen]=useState(false);
+  const [workflowOpen,setWorkflowOpen]=useState(false);
+  const [anonymizationOpen,setAnonymizationOpen]=useState(false);
   const [generatorOpen,setGeneratorOpen]=useState(false);
   const [comparison,setComparison]=useState<"structure"|"data"|null>(null);
   const [licenseOpen, setLicenseOpen] = useState(false);
@@ -48,8 +62,8 @@ export default function MenuBar({sidebarVisible,connectionNames = {}}: Props) {
           {item('query.new')}{item('tab.close')}{item('tab.closeOthers')}{item('tab.closeAll')}{item('tab.next')}{item('tab.previous')}{item('tab.home')}<Separator className="my-1"/>{item('window.minimize')}
           {item('window.maximize')}
         </> : menu === "Help" ? <>{item('help.shortcuts')}<Separator className="my-1"/>{item('help.about')}<Button variant="ghost" onClick={() => execute(() => setLicenseOpen(true))}><span/>License Management</Button></>
-        : menu === "Database" ? <>{item("database.refresh")}{item("database.backup")}{item("database.restore")}<Separator className="my-1"/>{item("database.administration")}{item("model.new")}<Separator className="my-1"/><Button variant="ghost" onClick={()=>execute(()=>setComparison("structure"))}><span/>Structure Comparison</Button><Button variant="ghost" onClick={()=>execute(()=>setComparison("data"))}><span/>Data Synchronization</Button></> : menu === "Tools" ? <>{item("data.import")}{item("data.export")}{item("query.history")}{item("query.saved")}<Separator className="my-1"/><Button variant="ghost" onClick={()=>execute(()=>setGeneratorOpen(true))}><span/>Data Generator</Button>{item('query.builder')}</> : <Button variant="ghost" disabled><span/>Undo</Button>}
+        : menu === "Database" ? <>{item("database.refresh")}{item("database.backup")}{item("database.restore")}<Separator className="my-1"/>{item("database.administration")}{item("model.new")}<Separator className="my-1"/><Button variant="ghost" onClick={()=>execute(()=>setComparison("structure"))}><span/>Structure Comparison</Button><Button variant="ghost" onClick={()=>execute(()=>setComparison("data"))}><span/>Data Synchronization</Button></> : menu === "Tools" ? <>{item("data.import")}{item("data.export")}{item("query.history")}{item("query.saved")}<Separator className="my-1"/><Button variant="ghost" onClick={()=>execute(()=>setGeneratorOpen(true))}><span/>Data Generator</Button>{item('query.builder')}<Button variant="ghost" onClick={()=>execute(()=>setAnonymizationOpen(true))}><span/>Data Anonymization</Button><Button variant="ghost" onClick={()=>execute(()=>setWorkflowOpen(true))}><span/>Workflow Designer</Button><Button variant="ghost" onClick={()=>execute(()=>setAutomationOpen(true))}><span/>Automation Management</Button><Button variant="ghost" onClick={()=>execute(()=>setHealthOpen(true))}><span/>Database Health</Button><Button variant="ghost" onClick={()=>execute(()=>setIndexOpen(true))}><span/>Smart Index Advisor</Button><Button variant="ghost" onClick={()=>execute(()=>setSecurityOpen(true))}><span/>Database Security Auditor</Button><Button variant="ghost" onClick={()=>execute(()=>setSensitiveOpen(true))}><span/>Sensitive Data Detector</Button></> : <Button variant="ghost" disabled><span/>Undo</Button>}
       </div>}
     </div>)}
-  </nav>{generatorOpen&&<Suspense fallback={null}><DataGenerator connectionNames={connectionNames} onClose={()=>setGeneratorOpen(false)}/></Suspense>}{licenseOpen && <LicenseDialog onClose={() => setLicenseOpen(false)}/>}{comparison==="structure"&&<ComparisonDialog connectionNames={connectionNames} onClose={()=>setComparison(null)}/>}{comparison==="data"&&<DataSyncDialog connectionNames={connectionNames} onClose={()=>setComparison(null)}/>}</>;
+  </nav>{sensitiveOpen&&<Suspense fallback={null}><SensitiveDetector connectionNames={connectionNames} onClose={()=>setSensitiveOpen(false)}/></Suspense>}{securityOpen&&<Suspense fallback={null}><SecurityAuditor connectionNames={connectionNames} onClose={()=>setSecurityOpen(false)}/></Suspense>}{indexOpen&&<Suspense fallback={null}><IndexAdvisor connectionNames={connectionNames} onClose={()=>setIndexOpen(false)}/></Suspense>}{healthOpen&&<Suspense fallback={null}><HealthDashboard connectionNames={connectionNames} onClose={()=>setHealthOpen(false)}/></Suspense>}{automationOpen&&<Suspense fallback={null}><AutomationDashboard onClose={()=>setAutomationOpen(false)}/></Suspense>}{workflowOpen&&<Suspense fallback={null}><WorkflowDesigner onClose={()=>setWorkflowOpen(false)}/></Suspense>}{anonymizationOpen&&<Suspense fallback={null}><AnonymizationWizard onClose={()=>setAnonymizationOpen(false)}/></Suspense>}{generatorOpen&&<Suspense fallback={null}><DataGenerator connectionNames={connectionNames} onClose={()=>setGeneratorOpen(false)}/></Suspense>}{licenseOpen && <LicenseDialog onClose={() => setLicenseOpen(false)}/>}{comparison==="structure"&&<ComparisonDialog connectionNames={connectionNames} onClose={()=>setComparison(null)}/>}{comparison==="data"&&<DataSyncDialog connectionNames={connectionNames} onClose={()=>setComparison(null)}/>}</>;
 }

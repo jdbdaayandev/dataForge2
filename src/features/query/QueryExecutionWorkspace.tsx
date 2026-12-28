@@ -1,3 +1,4 @@
+import AdvisorDialog from '../sql-advisor/AdvisorDialog';
 import { useLayoutDimension } from "../../hooks/useLayoutDimension";
 import { matchEditorAction } from '../../commands/editor-shortcuts';
 import { confirmAction } from '../../components/ui/action-dialog';
@@ -43,6 +44,7 @@ export default function QueryExecutionWorkspace({ tab, connected, preferences, o
         window.addEventListener("hexora:result-limit", sync);
         return () => window.removeEventListener("hexora:result-limit", sync);
     }, []);
+    const [advisor, setAdvisor] = useState<{sql:string; scope:string; tabId:string} | null>(null);
     const [historyOpen, setHistoryOpen] = useState(false);
     const [recordHistory, setRecordHistory] = useState(false);
     const [historyError, setHistoryError] = useState('');
@@ -200,6 +202,7 @@ export default function QueryExecutionWorkspace({ tab, connected, preferences, o
         return () => window.removeEventListener('keydown', handle, true);
     });
     return <>
+        {advisor && advisor.tabId === tab.id && !warning && <AdvisorDialog sql={advisor.sql} scope={advisor.scope} onClose={() => setAdvisor(null)}/>}
         {warning && <dialog ref={guardDialog} className="hex-guardian-warning" aria-labelledby="hex-guardian-title" onCancel={e => { e.preventDefault(); cancelWarning(); }}>
             <h2 id="hex-guardian-title">Smart Query Guardian — {warning.assessment.risk.toUpperCase()}</h2>
             <p>Risk score: {warning.assessment.score}/100 (advisory)</p>
@@ -234,6 +237,12 @@ export default function QueryExecutionWorkspace({ tab, connected, preferences, o
             <button type="button" disabled={!busy || state?.cancelling} title="Request local query cancellation" onClick={() => void runs.stop(tab.id)}><Square/>{state?.cancelling ? 'Stopping…' : 'Stop'}</button>
             <button type="button" disabled={busy || !tab.sql} onClick={async () => { if (await confirmAction('Clear this SQL draft?')) onChange(''); }}><Eraser/>Clear</button>
             <button type="button" disabled={busy || !tab.sql.trim()} onClick={formatDraft}><AlignLeft/>Format</button>
+            <button type="button" disabled={busy || checking || !!warning || !tab.sql.trim()} onClick={() => {
+                const ed = instance.current;
+                const selection = ed?.getSelection();
+                const selected = selection && !selection.isEmpty() ? ed?.getModel()?.getValueInRange(selection) : undefined;
+                setAdvisor({ sql: selected ?? ed?.getValue() ?? tab.sql, scope: selected ? 'Selected SQL' : 'Full draft', tabId: tab.id });
+            }}>SQL Advisor</button>
             <button type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen(v => !v)}><History/>History</button>
             <label className="df-history-record" title="Stores executed SQL locally in plain text"><input type="checkbox" checked={recordHistory} onChange={e => setRecordHistory(e.target.checked)}/>Record history</label>
             <div className="df-query-timeout hex-query-timeout"><label htmlFor={timeoutId}>Timeout</label><ConnectionSelect<string> id={timeoutId} label="Query timeout" disabled={busy} value={String(timeoutSeconds)} options={[15,30,60,120,300].map(n=>({value:String(n),label:`${n}s`}))} onChange={v=>setTimeoutSeconds(Number(v))}/></div>
