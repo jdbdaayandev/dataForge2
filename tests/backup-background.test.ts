@@ -1,0 +1,8 @@
+import {describe,it,expect} from 'vitest';
+import {BackupBackgroundScheduler} from '../src/features/backup/backup-background';
+import {BackupTaskStore} from '../src/features/backup/backup-task-store';
+import {ScheduledBackupExecutor} from '../src/features/backup/backup-execution';
+import type {ScheduledBackupTask} from '../src/features/backup/backup-schedule';
+const task:ScheduledBackupTask={id:'t',name:'Test',enabled:true,connectionId:'c',database:'db',tables:['t'],directory:'C:\\backup',includeStructure:true,includeData:true,includeObjects:false,compressed:false,schedule:{kind:'interval',minutes:5,anchorMs:0}};
+function setup(fail=false){let raw:string|null=null,calls=0;const store=new BackupTaskStore({getItem:()=>raw,setItem:(_,v)=>{raw=v;}});store.upsert(task,0);const executor=new ScheduledBackupExecutor(async input=>{calls++;if(fail)throw Error('failed');return {tables:1,bytes:'1',rows:'1',destination:input.destination};},()=> '12345678-1234-1234-1234-123456789abc',()=>300000);const scheduler=new BackupBackgroundScheduler(store,executor,()=>{},()=>300000);return {store,scheduler,calls:()=>calls};}
+describe('background backups',()=>{it('claims and runs once despite overlapping ticks',async()=>{const s=setup();await Promise.all([s.scheduler.tick(),s.scheduler.tick()]);await s.scheduler.tick();expect(s.calls()).toBe(1);expect(s.store.list()[0].nextRun).toBe(600000);});it('does not retry failed occurrence',async()=>{const s=setup(true);await s.scheduler.tick();await s.scheduler.tick();expect(s.calls()).toBe(1);});it('skips disabled tasks',async()=>{const s=setup();s.store.upsert({...task,enabled:false},0);await s.scheduler.tick();expect(s.calls()).toBe(0);});});

@@ -1,0 +1,1 @@
+.hex-backup-notice{position:fixed;right:16px;bottom:36px;z-index:1000;display:flex;align-items:center;gap:12px;max-width:min(420px,calc(100vw - 32px));padding:12px;border:1px solid currentColor;border-radius:8px;background:var(--bg-panel,Canvas);color:var(--text-primary,CanvasText);box-shadow:0 4px 18px #0003;font-size:12px;}
