@@ -1,13 +1,15 @@
+:root {--df-field-height:32px;--df-field-compact-height:24px;--df-field-padding:10px;--df-field-radius:4px;--df-field-font:12px;--df-field-compact-font:11px;--df-field-label-gap:5px;--df-field-gap:12px;}
+.app-shell.df-comfortable {--df-field-height:36px;}
 .df-dialog { position:fixed; inset:0; margin:auto; width:480px; max-width:calc(100% - 32px); max-height:calc(100% - 32px); overflow:auto; padding:0; border:1px solid var(--app-border); border-radius:8px; background:var(--app-surface); color:var(--app-foreground); box-shadow:0 20px 70px #0007; box-sizing:border-box; }
 .df-dialog::backdrop {background:#0008;}
 .df-dialog-header {display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 14px; border-bottom:1px solid var(--app-border);}
 .df-dialog-header strong {font-size:13px; font-weight:600;}
 .df-dialog-body {padding:18px;}
 .df-dialog-footer {display:flex; justify-content:flex-end; gap:8px; padding:12px 18px; border-top:1px solid var(--app-border);}
-.df-input {appearance:none; box-sizing:border-box; width:100%; min-width:0; height:32px; padding:0 10px; border:1px solid var(--app-border); border-radius:4px; background:var(--app-background); color:var(--app-foreground); font:inherit; font-size:12px;}
+.df-input,.df-native-select {appearance:none; box-sizing:border-box; width:100%; min-width:0; height:var(--df-field-height); padding:0 var(--df-field-padding); border:1px solid var(--app-border); border-radius:var(--df-field-radius); background:var(--app-background); color:var(--app-foreground); font:inherit; font-size:var(--df-field-font);}
 .df-input::placeholder {color:var(--app-muted);}
-.df-input:focus {outline:1px solid var(--app-primary); outline-offset:0; border-color:var(--app-primary);}
-.df-button {display:inline-flex; align-items:center; justify-content:center; gap:6px; flex-shrink:0; height:32px; padding:0 12px; border:1px solid transparent; border-radius:4px; background:var(--app-secondary); color:var(--app-foreground); font:inherit; font-size:12px; cursor:pointer; white-space:nowrap;}
+.df-input:focus,.df-native-select:focus {outline:1px solid var(--app-primary); outline-offset:0; border-color:var(--app-primary);}
+.df-button {display:inline-flex; align-items:center; justify-content:center; gap:6px; flex-shrink:0; height:var(--df-field-height); padding:0 12px; border:1px solid transparent; border-radius:4px; background:var(--app-secondary); color:var(--app-foreground); font:inherit; font-size:var(--df-field-font); cursor:pointer; white-space:nowrap;}
 .df-button svg {width:16px;height:16px;}
 .df-button[data-size=sm] {height:28px;padding:0 8px;}
 .df-button[data-size=icon] {width:28px;height:28px;padding:0;}
@@ -17,7 +19,7 @@
 .df-button[data-variant=danger] {background:var(--app-danger);color:#fff;}
 .df-button:hover:not(:disabled) {filter:brightness(1.12);}
 .df-button[data-variant=ghost]:hover:not(:disabled),.df-button[data-variant=outline]:hover:not(:disabled) {background:var(--app-secondary);}
-.df-button:disabled,.df-input:disabled {opacity:.5;cursor:not-allowed;}
+.df-button:disabled,.df-input:disabled,.df-native-select:disabled {opacity:.5;cursor:not-allowed;}
 .df-button:focus-visible,.df-theme-picker button:focus-visible {outline:2px solid var(--app-primary);outline-offset:-2px;}
 .df-theme-picker {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px;}
 .df-theme-picker button {display:flex;align-items:center;gap:8px;min-height:34px;padding:6px 9px;border:1px solid var(--app-border);border-radius:4px;background:var(--app-background);color:var(--app-foreground);text-align:left;font:inherit;font-size:12px;cursor:pointer;}
@@ -26,7 +28,7 @@
 .df-theme-picker button svg:last-child {margin-left:auto;flex-shrink:0;}
 
 /* Compact workspace variants */
-.df-input[data-size=compact], .df-button[data-size=compact], .df-compact-select {box-sizing:border-box;height:24px;min-height:24px;padding:0 6px;border-radius:3px;font-size:11px;line-height:1.2;}
+.df-input[data-size=compact], .df-button[data-size=compact], .df-compact-select {box-sizing:border-box;height:var(--df-field-compact-height);min-height:var(--df-field-compact-height);padding:0 6px;border-radius:3px;font-size:11px;line-height:1.2;}
 .df-button[data-size=compact]{gap:4px;}
 .df-button[data-size=compact] svg{width:12px;height:12px;}
 .df-compact-select{display:inline-flex;align-items:center;gap:4px;min-width:0;border:1px solid var(--app-border);background:var(--app-surface);color:var(--app-foreground);font-family:inherit;}
@@ -95,3 +97,21 @@ input:is([type=checkbox],[type=radio]):not(.df-connection-checkbox-control input
  :is(.app-shell,.df-dialog) :is(button,a[href],input,select,textarea,[role="button"],[role="tab"],[role="menuitem"],[role="treeitem"]):focus-visible:not(.monaco-editor *) {outline:2px solid Highlight;outline-offset:-2px;}
  .df-connection-checkbox-control:has(input:focus-visible){outline:2px solid Highlight;}
 }
+
+/* Shared multiline form control, matching Input. */
+.df-textarea {box-sizing:border-box;width:100%;min-width:0;min-height:80px;resize:vertical;padding:8px 10px;border:1px solid var(--app-border);border-radius:4px;background:var(--app-background);color:var(--app-foreground);font:inherit;font-size:12px;line-height:1.5;}
+.df-textarea::placeholder {color:var(--app-muted);}
+.df-textarea:focus {outline:1px solid var(--app-primary);outline-offset:0;border-color:var(--app-primary);}
+.df-textarea:disabled {opacity:.5;cursor:not-allowed;background:var(--app-secondary);}
+.df-textarea[aria-invalid=true] {border-color:var(--app-danger);}
+
+:root .df-compact-menu{overflow-x:hidden;overflow-y:auto;padding:4px;}
+:root .df-compact-menu [role=option]{height:23px;min-height:23px;box-sizing:border-box;}
+.df-compact-menu [role=option] span{min-width:0;}
+
+/* Native select retains its platform arrow and listbox behavior. */
+.df-native-select {appearance:auto;}
+.df-native-select[multiple],.df-native-select[size]:not([size="1"]) {height:auto;padding-block:4px;}
+/* Form fields fill their assigned column; toolbar widths remain intentional. */
+:is(label,.df-db-field,.hex-account-field) > :is(.df-input,.df-native-select,.df-search-select,.df-compact-select,.df-password-input,.df-textarea) {width:100%;max-width:100%;min-width:0;box-sizing:border-box;}
+:is(label,.df-db-field,.hex-account-field):has(> :is(.df-input,.df-native-select,.df-search-select,.df-compact-select,.df-password-input,.df-textarea)) {min-width:0;}

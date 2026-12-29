@@ -25,7 +25,7 @@
 :root .app-shell .toolbar-button:hover:not(:disabled) {background:var(--hex-hover);box-shadow:inset 0 0 0 1px var(--app-border);}
 :root .app-shell .explorer-heading {background:var(--hex-chrome);}
 :root .app-shell .explorer-search {box-shadow:inset 0 1px 2px #0001;}
-:root .app-shell .explorer .df-explorer-row.is-selected {box-shadow:inset 2px 0 var(--hex-accent);}
+:root .app-shell .explorer .df-explorer-row.is-selected {box-shadow:none;}
 :root .app-shell .explorer .df-tree-toggle:hover,:root .app-shell .explorer .df-explorer-row:hover:not(.is-selected) {background:var(--hex-hover);}
 :root .app-shell .df-tabbar-shell {background:var(--hex-chrome);}
 :root .app-shell .df-tab-group[data-active=true] {background:var(--app-background);box-shadow:inset 0 2px var(--hex-accent);}
@@ -45,10 +45,10 @@
 :root .df-grid-data .df-grid-selected {background:var(--app-selection);outline-color:var(--hex-accent);}
 :root .df-result-tabs button[aria-selected=true] {background:var(--app-background);border-bottom-color:var(--hex-accent);}
 :root .df-transfer-sidebar {background:linear-gradient(160deg,var(--hex-chrome),var(--app-sidebar) 70%);}
-:root .df-transfer-step[data-active=true] {box-shadow:inset 2px 0 var(--hex-accent);}
+:root .df-transfer-step[data-active=true] {box-shadow:none;}
 :root .df-transfer-step[data-active=true]>span {background:var(--app-primary);color:var(--app-background);border-color:transparent;}
 :root .df-transfer-metrics>div {background:var(--hex-raised);border-top:2px solid var(--hex-accent);}
 :root .df-transfer-main .df-export-body h3 {letter-spacing:-.25px;}
-:root .df-settings nav button[aria-current] {box-shadow:inset 2px 0 var(--hex-accent);}
+:root .df-settings nav button[aria-current] {box-shadow:none;}
 :root .df-theme-cards>button:hover {border-color:var(--hex-accent);}
 :root .df-theme-cards>button[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--hex-accent);}

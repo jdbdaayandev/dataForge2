@@ -1,7 +1,8 @@
-.app-shell .menu-bar .menu-anchor > button.hex-menu-trigger,
-.app-shell .menu-bar .menu-anchor > button.hex-menu-trigger:hover,
-.app-shell .menu-bar .menu-anchor > button.hex-menu-trigger:active,
-.app-shell .menu-bar .menu-anchor > button.hex-menu-trigger[aria-expanded="true"] {
+/* Compact application chrome, independent of workspace density. */
+.app-shell .menu-bar .menu-anchor > button.hex-menu-trigger {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 7px;
   background: transparent !important;
   color: inherit !important;
   box-shadow: none !important;
@@ -9,4 +10,158 @@
   border-color: transparent !important;
   font-size: 11px;
   font-weight: 400;
+  line-height: 1.2;
+}
+.app-shell .menu-bar .menu-anchor > button.hex-menu-trigger:focus-visible {
+  outline: 1px solid var(--app-primary);
+  outline-offset: -2px;
+}
+:root .app-shell .menu-bar .menu-dropdown {
+  min-width: 170px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+}
+:root .app-shell .menu-bar .menu-dropdown button.df-button {
+  min-height: 24px;
+  height: auto;
+  padding: 4px 7px;
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+/* Application menus are independent of workspace control density. */
+:root .app-shell .hex-integrated-titlebar .menu-bar {
+  flex: 0 0 auto;
+  gap: 1px;
+  overflow: visible;
+}
+:root .app-shell .hex-integrated-titlebar .menu-anchor > button.hex-menu-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  min-height: 26px;
+  white-space: nowrap;
+  border-radius: 4px;
+}
+:root .app-shell .hex-integrated-titlebar .menu-anchor > button.hex-menu-trigger:hover,
+:root .app-shell .hex-integrated-titlebar .menu-anchor > button.hex-menu-trigger[aria-expanded="true"] {
+  background: var(--hex-hover, var(--app-secondary)) !important;
+  color: var(--app-foreground) !important;
+}
+:root .app-shell .hex-integrated-titlebar .menu-dropdown {
+  box-sizing: border-box;
+  top: 100%;
+  padding: 4px;
+  min-width: 190px;
+  max-height: calc(100vh - 48px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  background: var(--app-surface);
+  color: var(--app-foreground);
+  border: 1px solid var(--app-border);
+}
+:root .app-shell .hex-integrated-titlebar .menu-dropdown button.df-button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  width: 100%;
+  min-height: 24px;
+  height: auto;
+  padding: 4px 8px;
+  text-align: left;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 16px;
+}
+:root .app-shell .hex-integrated-titlebar .menu-dropdown button.df-button > span:first-child {
+  flex: 0 0 16px;
+  width: 16px;
+}
+:root .app-shell .hex-integrated-titlebar .menu-dropdown button.df-button:not(:disabled):hover {
+  background: var(--hex-hover, var(--app-secondary));
+}
+:root .app-shell .hex-integrated-titlebar .menu-dropdown::-webkit-scrollbar { width: 5px; height: 5px; }
+
+/* Group labels belong to the title menus only. */
+:root .app-shell .hex-integrated-titlebar .menu-dropdown .hex-menu-group-label {
+  padding: 4px 8px 2px;
+  font-size: 10px;
+  line-height: 14px;
+  font-weight: 600;
+  color: var(--app-foreground);
+  opacity: .65;
+  white-space: normal;
+  user-select: none;
+}
+:root .app-shell .hex-integrated-titlebar .menu-dropdown button.df-button kbd {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+/* Cascading title menus use the existing button and theme tokens. */
+:root .app-shell .hex-integrated-titlebar .menu-dropdown {
+  overflow: visible;
+}
+:root .app-shell .menu-bar .hex-submenu-popup {
+  position: fixed;
+  z-index: 100;
+  box-sizing: border-box;
+  width: 230px;
+  max-width: calc(100vw - 8px);
+  max-height: calc(100vh - 8px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px;
+  background: var(--app-surface);
+  color: var(--app-foreground);
+  border: 1px solid var(--app-border);
+  border-radius: 5px;
+  box-shadow: 0 5px 16px #0003;
+  scrollbar-width: thin;
+}
+:root .app-shell .menu-bar .hex-submenu-trigger > svg:last-child { margin-left: auto; flex-shrink: 0; }
+:root .app-shell .menu-bar .hex-submenu-trigger[aria-expanded="true"] { background: var(--hex-hover, var(--app-secondary)); }
+
+/* Classic desktop menu chrome; no changes to shared workspace controls. */
+:root .app-shell .hex-integrated-titlebar .menu-anchor > button.hex-menu-trigger {
+  border-radius: 0;
+}
+:root .app-shell .hex-integrated-titlebar .menu-dropdown,
+:root .app-shell .menu-bar .hex-submenu-popup {
+  padding: 2px;
+  border-radius: 0;
+  box-shadow: 2px 3px 8px #0003;
+}
+:root .app-shell .menu-bar .hex-submenu-popup { width: 224px; }
+:root .app-shell .hex-integrated-titlebar .menu-dropdown button.df-button {
+  box-sizing: border-box;
+  height: 23px;
+  min-height: 23px;
+  padding: 2px 7px;
+  border-radius: 0;
+  border: 1px solid transparent;
+  box-shadow: none;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 17px;
+  gap: 7px;
+}
+:root .app-shell .hex-integrated-titlebar .menu-dropdown button.df-button kbd {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0 0 0 16px;
+  font: inherit;
+  opacity: .75;
+}
+:root .app-shell .hex-integrated-titlebar .menu-dropdown button.df-button:not(:disabled):hover,
+:root .app-shell .hex-integrated-titlebar .menu-dropdown button.df-button:focus-visible,
+:root .app-shell .hex-integrated-titlebar .menu-dropdown .hex-submenu-trigger[aria-expanded="true"] {
+  background: var(--hex-hover, var(--app-secondary));
+  border-color: var(--app-border);
 }

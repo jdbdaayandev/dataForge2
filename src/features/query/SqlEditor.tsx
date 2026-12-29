@@ -50,6 +50,8 @@ export default function SqlEditor({ tabId, value, onChange, preferences, onMount
                 quickSuggestions: { other: true, comments: false, strings: false },
                 quickSuggestionsDelay: 0,
                 suggestOnTriggerCharacters: true,
+                acceptSuggestionOnCommitCharacter: false,
+                scrollbar: { verticalScrollbarSize: 5, horizontalScrollbarSize: 5 },
                 wordBasedSuggestions: 'off',
                 fontFamily: EDITOR_FONT_FAMILY,
                 lineHeight: Math.max(preferences.editorLineHeight, preferences.editorFontSize + 2),

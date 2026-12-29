@@ -103,11 +103,12 @@ export function useWorkspace(connectionIds: readonly string[]) {
     });
   };
   const closeMany = async (keep: string | null) => {
-    if (state.tabs.some(t => t.id !== keep && t.kind === "query" && t.sql.trim()) && !await confirmAction('Discard unsaved SQL in the closing tabs?')) return;
+    if (state.tabs.some(t => t.id !== keep && t.kind === "query" && t.sql.trim()) && !await confirmAction('Discard unsaved SQL in the closing tabs?')) return false;
     const ids = state.tabs.filter(t => t.id !== keep).map(t => t.id);
-    if (!await confirmTableDiscard(ids)) return;
+    if (!await confirmTableDiscard(ids)) return false;
     ids.forEach(discardTableDraft);
     setState(s => ({ tabs: s.tabs.filter(t => t.id === keep), active: s.tabs.some(t => t.id === keep) ? keep! : 'home' }));
+    return true;
   };
   // Closing a database only closes its object tabs; SQL drafts remain available.
   const closeMatching = (matches: (tab: WorkspaceTab) => boolean) => setState(s => {

@@ -26,7 +26,8 @@ export function SearchableSelect({label,value,options,onChange,disabled=false,si
         const rect=el.getBoundingClientRect();
         const width=Math.min(Math.max(rect.width,160),window.innerWidth-12);
         const below=window.innerHeight-rect.bottom-8, above=rect.top-8;
-        const height=Math.min(280,Math.max(below,above));
+        const groups=options.filter((o,i)=>o.group&&(i===0||options[i-1]?.group!==o.group)).length;
+        const height=Math.max(0,Math.min(280,Math.max(below,above),48+Math.max(1,options.length)*(size==='compact'?23:26)+groups*28));
         setPosition({left:Math.max(6,Math.min(rect.left,window.innerWidth-width-6)),top:below>=height?rect.bottom+3:Math.max(6,rect.top-height-3),width,maxHeight:height});
         setHost(el.closest('dialog[open]')??document.body);
         setQuery('');setActive(Math.max(0,options.findIndex(o=>o.value===value)));setOpen(true);
@@ -41,7 +42,7 @@ export function SearchableSelect({label,value,options,onChange,disabled=false,si
         document.addEventListener('pointerdown',outside);window.addEventListener('resize',resize);window.addEventListener('scroll',scroll,true);
         return()=>{document.removeEventListener('pointerdown',outside);window.removeEventListener('resize',resize);window.removeEventListener('scroll',scroll,true);};
     },[open]);
-    useEffect(()=>{if(open)popup.current?.querySelector('[data-active="true"]')?.scrollIntoView({block:'nearest'});},[open,index,query]);
+    useEffect(()=>{if(open){const list=popup.current?.querySelector<HTMLElement>('.df-search-options');const row=list?.querySelector('[data-active="true"]');if(list&&row){const a=row.getBoundingClientRect(),b=list.getBoundingClientRect();if(a.top<b.top)list.scrollTop-=b.top-a.top;else if(a.bottom>b.bottom)list.scrollTop+=a.bottom-b.bottom;}}},[open,index,query]);
     return <><button id={id} ref={trigger} type="button" className="df-search-select" data-size={size} disabled={disabled} aria-label={`${label}: ${options.find(o=>o.value===value)?.label??placeholder}`} aria-haspopup="listbox" aria-expanded={open} aria-controls={open?listId:undefined} onClick={()=>open?close():show()} onKeyDown={e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();show();}}}><span>{options.find(o=>o.value===value)?.label??placeholder}</span><ChevronDown aria-hidden="true" size={14}/></button>
     {open&&!disabled&&host&&createPortal(<div ref={popup} className="df-search-popup" data-size={size} style={position} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget)&&e.relatedTarget!==trigger.current)close();}}>
         <div className="df-search-field"><Search size={14} aria-hidden="true"/><input ref={search} role="combobox" aria-label={`Search ${label}`} aria-expanded="true" aria-controls={listId} aria-autocomplete="list" aria-activedescendant={filtered.length?`${uid}-option-${index}`:undefined} placeholder="Search…" value={query} onChange={e=>{setQuery(e.target.value);setActive(0);}} onKeyDown={e=>{switch(e.key){case 'Escape':e.preventDefault();e.stopPropagation();close(true);break;case 'ArrowDown':case 'ArrowUp':e.preventDefault();setActive(Math.max(0,Math.min(filtered.length-1,index+(e.key==='ArrowDown'?1:-1))));break;case 'Enter':e.preventDefault();choose(filtered[index]);break;case 'Tab':close(true);break;}}}/></div>

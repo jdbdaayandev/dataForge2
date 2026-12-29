@@ -47,10 +47,15 @@ export function analyzeHealth(current: HealthSnapshot, previous?: HealthSnapshot
   const q = delta('questions'), aborted = delta('abortedConnects'), reads = delta('bufferReads'), requests = delta('bufferRequests');
   const usage = current.connections !== null && current.maxConnections !== null && current.maxConnections > 0 ? current.connections / current.maxConnections * 100 : null;
   const hit = reads !== null && requests !== null && requests > 0 && reads <= requests ? (1 - reads / requests) * 100 : null;
+  const findings = healthRecommendations(usage, aborted, hit);
+  return {connectionUsagePercent:usage, questionsPerSecond:q === null ? null : q/seconds, abortedConnectsPerSecond:aborted === null ? null : aborted/seconds, bufferHitPercent:hit, intervalValid:valid, findings};
+}
+
+export function healthRecommendations(usage: number | null, aborted: number | null, hit: number | null): readonly string[] {
   const findings: string[] = [];
   if (usage !== null && usage >= 90) findings.push('Connection usage is at least 90%; review connection demand and pooling.');
   else if (usage !== null && usage >= 75) findings.push('Connection usage is at least 75%; monitor available capacity.');
   if (aborted !== null && aborted > 0) findings.push('Aborted connection attempts increased; review connection logs.');
   if (hit !== null && hit < 95) findings.push('Interval buffer hit ratio is below 95%; review workload and buffer configuration.');
-  return {connectionUsagePercent:usage, questionsPerSecond:q === null ? null : q/seconds, abortedConnectsPerSecond:aborted === null ? null : aborted/seconds, bufferHitPercent:hit, intervalValid:valid, findings};
+  return findings;
 }

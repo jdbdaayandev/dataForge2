@@ -1,8 +1,7 @@
-.hex-sql-advisor { width:min(680px,90vw); max-height:85vh; overflow:auto; box-sizing:border-box; padding:16px; border:1px solid var(--app-border); border-radius:8px; background:var(--app-surface); color:var(--app-foreground); font-size:12px; }
-.hex-sql-advisor::backdrop { background:rgba(0,0,0,.45); }
+.hex-sql-advisor { width:100%; max-height:32vh; flex:none; overflow:auto; box-sizing:border-box; padding:16px; border:1px solid var(--app-border); border-radius:8px; background:var(--app-surface); color:var(--app-foreground); font-size:12px; }
+
 .hex-sql-advisor header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .hex-sql-advisor h2 { margin:0; font-size:16px; }
-.hex-sql-advisor button,.hex-sql-advisor textarea { background:var(--app-background); color:var(--app-foreground); border:1px solid var(--app-border); border-radius:4px; padding:6px; }
 .hex-sql-advisor textarea { display:block; width:100%; box-sizing:border-box; margin:8px 0; }
 .hex-sql-advisor pre { max-height:130px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; background:var(--app-background); padding:8px; }
 .hex-sql-advisor ul { list-style:none; padding:0; }

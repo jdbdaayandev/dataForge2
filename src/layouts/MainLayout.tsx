@@ -1,3 +1,4 @@
+import {toolTabId,type ToolId} from "./tool-registry";
 import {useToolbarHandlers} from '../features/explorer/toolbar-target';
 import { useWorkspace } from "../features/workspace/useWorkspace";
 import { useConnectionSessions } from "../features/explorer/useConnectionSessions";
@@ -10,7 +11,7 @@ import { loadConnections, saveConnections, type Connection } from "../features/e
 import { ConfirmDialog } from "../components/ui";
 import AboutDataForge from "../components/AboutDataForge";
 import { Button } from "../components/ui";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTheme, persistTheme, STORAGE_KEY } from "../hooks/useTheme";
 import { CommandProvider } from "../commands/CommandContext";
 import CommandPalette from "../commands/CommandPalette";
@@ -42,20 +43,42 @@ export default function MainLayout() {
   }, [session.sessions]);
   const { tabs, active, activate: setActive, closeTab, closeMany } = workspace;
   const [selectedConnectionId,setSelectedConnectionId] = useState("");
+  const [toolOpen,setToolOpen]=useState<ToolId[]>([]);
+  const [selectedTool,setSelectedTool]=useState<ToolId>("sensitive");
+  const toolGuards=useRef(new Map<ToolId,()=>boolean>());
+  const registerToolGuard=useCallback((id:ToolId,guard:()=>boolean)=>{toolGuards.current.set(id,guard);return ()=>{if(toolGuards.current.get(id)===guard)toolGuards.current.delete(id);};},[]);
+  const [toolActive,setToolActive]=useState(false);
+  const hideTool=(id:ToolId=selectedTool)=>{if(toolGuards.current.get(id)?.()===false)return;if(id===selectedTool)setToolActive(false);setToolOpen(prev=>prev.filter(x=>x!==id));};
   const [builderOpen,setBuilderOpen]=useState(false);
   const [builderActive,setBuilderActive]=useState(false);
-  const openBuilder=()=>{setModelActive(false);setAdminActive(false);setBuilderOpen(true);setBuilderActive(true);};
+  const openBuilder=()=>{setToolActive(false);setModelActive(false);setAdminActive(false);setBuilderOpen(true);setBuilderActive(true);};
   const hideBuilder=()=>{setBuilderActive(false);setBuilderOpen(false);};
   const [modelOpen,setModelOpen] = useState(false);
   const [modelActive,setModelActive] = useState(false);
-  const openModel = () => {setBuilderActive(false);setAdminActive(false);setModelOpen(true);setModelActive(true);};
+  const openModel = () => {setToolActive(false);setBuilderActive(false);setAdminActive(false);setModelOpen(true);setModelActive(true);};
   const hideModel = () => {setModelActive(false);setModelOpen(false);};
   const [adminActive,setAdminActive] = useState(false);
   const [adminId,setAdminId] = useState<string|null>(null);
   const selectedAdmin = items.find(item=>item.id===selectedConnectionId && session.sessions[item.id]?.state==='connected');
   const adminConnection = items.find(item=>item.id===adminId && session.sessions[item.id]?.state==='connected');
   useEffect(()=>{if(adminId && !adminConnection){setAdminId(null);setAdminActive(false);}},[adminId,adminConnection]);
-  const newTab = () => { setBuilderActive(false);setModelActive(false); setAdminActive(false); const current = tabs.find(t => t.id === active); workspace.newQuery(current ? current.connectionId : selectedConnectionId || null, current?.database ?? null); };
+  const closingAll = useRef(false);
+  const closeAllTabs = async () => {
+    if (closingAll.current) return;
+    closingAll.current = true;
+    try {
+      for (const id of toolOpen) {
+        if (toolGuards.current.get(id)?.() === false) return;
+      }
+      if (!await closeMany(null)) return;
+      setToolOpen([]); setToolActive(false);
+      hideBuilder(); hideModel();
+      setAdminId(null); setAdminActive(false);
+      setActive('home');
+    } finally { closingAll.current = false; }
+  };
+  const closeWorkspaceTabs = (keep: string | null) => keep === null ? closeAllTabs() : closeMany(keep);
+  const newTab = () => { setToolActive(false);setBuilderActive(false);setModelActive(false); setAdminActive(false); const current = tabs.find(t => t.id === active); workspace.newQuery(current ? current.connectionId : selectedConnectionId || null, current?.database ?? null); };
   const activeQuery = tabs.find(t => t.id === active);
   const statusConnectionId = activeQuery ? activeQuery.connectionId : selectedConnectionId;
   const modal = useRef<HTMLDialogElement>(null);
@@ -65,24 +88,28 @@ export default function MainLayout() {
     if ((!dialog || dialog === "appearance") && modal.current?.open) modal.current.close();
   }, [dialog]);
   const toolbarHandlers=useToolbarHandlers(id=>session.sessions[id]?.state==='connected',sidebarVisible);
+  const openTool=(id:ToolId)=>{setBuilderActive(false);setModelActive(false);setAdminActive(false);setSelectedTool(id);setToolOpen(prev=>prev.includes(id)?prev:[...prev,id]);setToolActive(true);};
   const cycleTab=(direction:number)=>{
-    const ids=['home',...tabs.map(t=>t.id),...(builderOpen?['__builder__']:[]),...(modelOpen?['__model__']:[]),...(adminConnection?['__administration__']:[])];
-    const current=builderActive?'__builder__':modelActive?'__model__':adminActive?'__administration__':active;
+    const ids=['home',...tabs.map(t=>t.id),...(builderOpen?['__builder__']:[]),...(modelOpen?['__model__']:[]),...(adminConnection?['__administration__']:[]),...toolOpen.map(toolTabId)];
+    const current=toolActive?toolTabId(selectedTool):builderActive?'__builder__':modelActive?'__model__':adminActive?'__administration__':active;
     const next=ids[(Math.max(0,ids.indexOf(current))+direction+ids.length)%ids.length];
-    if(next==='__builder__')openBuilder();
+    const target=toolOpen.find(id=>toolTabId(id)===next);
+    if(target)openTool(target);
+    else if(next==='__builder__')openBuilder();
     else if(next==='__model__')openModel();
-    else {setBuilderActive(false);setModelActive(false);setAdminActive(next==='__administration__');if(next!=='__administration__')setActive(next);}
+    else {setToolActive(false);setBuilderActive(false);setModelActive(false);setAdminActive(next==='__administration__');if(next!=='__administration__')setActive(next);}
   };
   const handlers: CommandHandlers = {
     ...toolbarHandlers,
     'model.new': openModel,
     'query.builder': openBuilder,
-    ...(selectedAdmin ? {'database.administration':()=>{setBuilderActive(false);setModelActive(false);setAdminId(selectedAdmin.id);setAdminActive(true);}} : {}),
+    ...(selectedAdmin ? {'database.administration':()=>{setToolActive(false);setBuilderActive(false);setModelActive(false);setAdminId(selectedAdmin.id);setAdminActive(true);}} : {}),
     'query.new': newTab,
-    ...(builderActive ? {'tab.close':hideBuilder} : modelActive ? {'tab.close':hideModel} : adminActive && adminConnection ? {'tab.close':()=>{setAdminId(null);setAdminActive(false);}} : active!=="home" ? {'tab.close':()=>closeTab(active)} : {}),
-    ...(tabs.length ? {'tab.closeAll':()=>closeMany(null),'tab.closeOthers':()=>closeMany(active)} : {}),
-    ...(tabs.length||builderOpen||modelOpen||adminConnection?{'tab.next':()=>cycleTab(1),'tab.previous':()=>cycleTab(-1)}:{}),
-    'tab.home':()=>{setBuilderActive(false);setModelActive(false);setAdminActive(false);setActive('home');},
+    ...(toolActive ? {'tab.close':()=>hideTool()} : builderActive ? {'tab.close':hideBuilder} : modelActive ? {'tab.close':hideModel} : adminActive && adminConnection ? {'tab.close':()=>{setAdminId(null);setAdminActive(false);}} : active!=="home" ? {'tab.close':()=>closeTab(active)} : {}),
+    ...(tabs.length || toolOpen.length || builderOpen || modelOpen || adminConnection ? {'tab.closeAll':closeAllTabs} : {}),
+    ...(tabs.length ? {'tab.closeOthers':()=>closeMany(active).then(()=>{})} : {}),
+    ...(tabs.length||builderOpen||modelOpen||adminConnection||toolOpen.length?{'tab.next':()=>cycleTab(1),'tab.previous':()=>cycleTab(-1)}:{}),
+    'tab.home':()=>{setToolActive(false);setBuilderActive(false);setModelActive(false);setAdminActive(false);setActive('home');},
     'connection.new': () => setEditor('new'),
     'view.sidebar': toggleSidebar,
     'view.appearance': () => setDialog('appearance'),
@@ -92,10 +119,10 @@ export default function MainLayout() {
   };
   return <CommandProvider handlers={handlers} modalOpen={dialog !== null || editor !== null || remove !== null || session.prompt !== null}><div className={`app-shell flex h-full flex-col overflow-hidden bg-background text-foreground ${preferences.density === "comfortable" ? "df-comfortable" : ""}`} style={{fontSize:preferences.fontSize}}>
     <TitleBar modalOpen={dialog !== null || editor !== null || remove !== null || session.prompt !== null}>
-      <MenuBar connectionNames={Object.fromEntries(items.map(item=>[item.id,item.name]))} theme={theme} setTheme={setTheme} sidebarVisible={sidebarVisible}/>
+      <MenuBar onOpenTool={openTool} connectionNames={Object.fromEntries(items.map(item=>[item.id,item.name]))} theme={theme} setTheme={setTheme} sidebarVisible={sidebarVisible}/>
     </TitleBar>
     {preferences.toolbar && <Toolbar sidebarVisible={sidebarVisible}/>}
-    <WorkspaceLayout builderOpen={builderOpen} builderActive={builderActive} onBuilderActivate={openBuilder} onBuilderClose={hideBuilder} modelOpen={modelOpen} modelActive={modelActive} onModelActivate={openModel} onModelClose={hideModel} preferences={preferences} selectedConnectionId={selectedConnectionId} onSelectConnection={setSelectedConnectionId} tabs={tabs} active={active} onActivate={id=>{setBuilderActive(false);setModelActive(false);setAdminActive(false);setActive(id);}} adminConnection={adminConnection} adminActive={adminActive && !!adminConnection} onAdminActivate={()=>{setBuilderActive(false);setModelActive(false);setAdminActive(true);}} onAdminClose={()=>{setAdminId(null);setAdminActive(false);}} onCloseTab={closeTab} onCloseMany={closeMany} onNewTab={newTab} onOpenObject={object=>{setBuilderActive(false);setModelActive(false);setAdminActive(false);workspace.openObject(object);}} onCloseDatabase={workspace.closeDatabaseObjects} onNewContextQuery={(...args)=>{setBuilderActive(false);setModelActive(false);setAdminActive(false);workspace.newQuery(...args);}} onSql={workspace.updateSql} onDatabase={workspace.updateDatabase} onQueryConnection={workspace.updateConnection} onReorder={workspace.reorderTab} sidebarVisible={sidebarVisible} items={items} onNew={()=>setEditor("new")} sessions={session.sessions} onConnect={item=>void session.connect(item)} onDisconnect={item=>void session.disconnect(item.id).catch(e=>session.setError(String(e)))} onEdit={item=>{void session.disconnect(item.id).then(()=>setEditor(item)).catch(e=>session.setError(String(e)));}} onRemove={setRemove}/>
+    <WorkspaceLayout toolOpen={toolOpen} selectedTool={selectedTool} registerToolGuard={registerToolGuard} toolActive={toolActive} onToolActivate={openTool} onToolClose={hideTool} builderOpen={builderOpen} builderActive={builderActive} onBuilderActivate={openBuilder} onBuilderClose={hideBuilder} modelOpen={modelOpen} modelActive={modelActive} onModelActivate={openModel} onModelClose={hideModel} preferences={preferences} selectedConnectionId={selectedConnectionId} onSelectConnection={setSelectedConnectionId} tabs={tabs} active={active} onActivate={id=>{setToolActive(false);setBuilderActive(false);setModelActive(false);setAdminActive(false);setActive(id);}} adminConnection={adminConnection} adminActive={adminActive && !!adminConnection} onAdminActivate={()=>{setToolActive(false);setBuilderActive(false);setModelActive(false);setAdminActive(true);}} onAdminClose={()=>{setAdminId(null);setAdminActive(false);}} onCloseTab={closeTab} onCloseMany={closeWorkspaceTabs} onNewTab={newTab} onOpenObject={object=>{setToolActive(false);setBuilderActive(false);setModelActive(false);setAdminActive(false);workspace.openObject(object);}} onCloseDatabase={workspace.closeDatabaseObjects} onNewContextQuery={(...args)=>{setToolActive(false);setBuilderActive(false);setModelActive(false);setAdminActive(false);workspace.newQuery(...args);}} onSql={workspace.updateSql} onDatabase={workspace.updateDatabase} onQueryConnection={workspace.updateConnection} onReorder={workspace.reorderTab} sidebarVisible={sidebarVisible} items={items} onNew={()=>setEditor("new")} sessions={session.sessions} onConnect={item=>void session.connect(item)} onDisconnect={item=>void session.disconnect(item.id).catch(e=>session.setError(String(e)))} onEdit={item=>{void session.disconnect(item.id).then(()=>setEditor(item)).catch(e=>session.setError(String(e)));}} onRemove={setRemove}/>
     {editor && <ConnectionDialog initial={editor === "new" ? undefined : editor} onClose={()=>setEditor(null)} onSave={item=>{persist(items.some(x=>x.id===item.id)?items.map(x=>x.id===item.id?item:x):[...items,item]);setEditor(null);}}/>}
     {remove && <ConfirmDialog open title="Remove connection" danger message={`Remove ${remove.name} from saved connections? No database data will be deleted. ${tabs.filter(t=>t.connectionId===remove.id).length} associated workspace tab(s) will close, including any unsaved SQL drafts.`} busy={removing} onClose={()=>setRemove(null)} onConfirm={()=>{if(removing)return;setRemoving(true);void (async()=>{try{await session.disconnect(remove.id);await databaseCredentials.remove(remove.id);persist(items.filter(x=>x.id!==remove.id));workspace.removeConnectionTabs(remove.id);if(selectedConnectionId===remove.id)setSelectedConnectionId("");setRemove(null);}catch{setStorageError("Unable to remove connection. Its saved password may already have been deleted.");setRemove(null);}finally{setRemoving(false);}})();}}/>}
     {session.prompt && <Dialog open title={`Connect to ${session.prompt.name}`} onClose={session.cancelPrompt}><form onSubmit={e=>{e.preventDefault();session.submitPrompt();}}><label htmlFor="df-session-password">Password (leave empty if none)</label><Input id="df-session-password" type="password" autoFocus autoComplete="off" value={session.password} onChange={e=>session.setPassword(e.target.value)}/><div className="dialog-actions"><Button type="button" onClick={session.cancelPrompt}>Cancel</Button><Button type="submit" variant="primary">Connect</Button></div></form></Dialog>}

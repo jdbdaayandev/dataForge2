@@ -42,6 +42,8 @@ export function CommandProvider({handlers, modalOpen, children}: {handlers: Comm
     };
     const keydown = (event: KeyboardEvent) => {
       if (event.isComposing || event.keyCode === 229) return;
+      // Plain printable keys belong to the focused control, never app shortcuts.
+      if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) return;
       const reservedId = matchesShortcut(event, 'F1') ? 'help.shortcuts' : matchesShortcut(event, 'Ctrl+Shift+P') ? 'command.palette' : null;
       if (reservedId) {
         event.preventDefault(); event.stopImmediatePropagation();

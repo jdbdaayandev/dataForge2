@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {Button,Input,Select} from '../../components/ui';
+import {Button,Input,Select, Textarea } from '../../components/ui';
 import {generateProcedureSql,type ProcedureDraft,type ProcedureParameter} from './procedure-designer';
 const options=(values:string[])=>values.map(value=>({value,label:value}));
 export default function ProcedureDesigner({database,onClose}:{database:string;onClose:()=>void}) {
@@ -16,7 +16,7 @@ export default function ProcedureDesigner({database,onClose}:{database:string;on
  <label>Comment <Input size="compact" value={draft.comment} onChange={e=>update({comment:e.target.value})}/></label>
  <strong>Parameters</strong>{draft.parameters.map((p,i)=><div key={i}><Select size="compact" label="Mode" value={p.mode} options={options(['IN','OUT','INOUT'])} onChange={mode=>parameter(i,{mode})}/><Input size="compact" placeholder="Parameter name" value={p.name} onChange={e=>parameter(i,{name:e.target.value})}/><Input size="compact" placeholder="SQL type" value={p.type} onChange={e=>parameter(i,{type:e.target.value})}/><Button size="compact" onClick={()=>update({parameters:draft.parameters.filter((_,j)=>i!==j)})}>Remove</Button></div>)}
  <Button size="compact" onClick={()=>update({parameters:[...draft.parameters,{name:`p_${draft.parameters.length+1}`,mode:'IN',type:'INT'}]})}>Add parameter</Button>
- <label>Routine body<textarea rows={8} value={draft.body} onChange={e=>update({body:e.target.value})}/></label>
+ <label>Routine body<Textarea rows={8} value={draft.body} onChange={e=>update({body:e.target.value})}/></label>
  {error?<p role="status">{error}</p>:<pre>{sql}</pre>}
  <p>Preview only. Review the complete SQL and validate on the server. Routine characteristics are declarations, not enforcement. Compound bodies require a client that sends the entire CREATE statement together.</p>
  {status&&<p role="status">{status}</p>}<div><Button size="compact" onClick={onClose}>Close</Button> <Button size="compact" disabled={!sql} onClick={()=>{void navigator.clipboard.writeText(sql).then(()=>setStatus('SQL copied')).catch(()=>setStatus('Copy failed'))}}>Copy SQL</Button></div></div>;

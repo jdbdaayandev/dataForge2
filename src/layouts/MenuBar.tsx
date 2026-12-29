@@ -1,39 +1,25 @@
-import { lazy, Suspense } from "react";
-const SensitiveDetector = lazy(() => import("../features/sensitive-detector/SensitiveDetector"));
-const SecurityAuditor = lazy(() => import("../features/security-auditor/SecurityAuditor"));
-const IndexAdvisor = lazy(() => import("../features/index-advisor/IndexAdvisor"));
-const HealthDashboard = lazy(() => import("../features/database-health/HealthDashboard"));
-const AutomationDashboard = lazy(() => import("../features/automation/AutomationDashboard"));
-const WorkflowDesigner = lazy(() => import("../features/automation/WorkflowDesigner"));
-const AnonymizationWizard = lazy(() => import("../features/anonymization/AnonymizationWizard"));
-const DataGenerator = lazy(() => import("../features/generator/DataGenerator"));
+import type {ToolId} from "./tool-registry";
 import LicenseDialog from "../features/licensing/LicenseDialog";
 import ComparisonDialog from "../features/comparison/ComparisonDialog";
 import DataSyncDialog from "../features/comparison/DataSyncDialog";
 import "./menu-trigger.css";
 import { Button, Separator } from "../components/ui";
-import { useEffect, useRef, useState } from "react";
-import { Check } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Check, ChevronRight } from "lucide-react";
 import { type Theme } from "../hooks/useTheme";
 import { useCommands } from "../commands/CommandContext";
 import { commands, type CommandId } from "../commands/registry";
 
-type Props = {theme: Theme; setTheme: (theme: Theme) => void; sidebarVisible: boolean; connectionNames?: Record<string,string>; };
+type Props = {onOpenTool:(id:ToolId)=>void;theme: Theme; setTheme: (theme: Theme) => void; sidebarVisible: boolean; connectionNames?: Record<string,string>; };
 type Menu = "File" | "Edit" | "View" | "Database" | "Tools" | "Window" | "Help";
 const menus: Menu[] = ["File", "Edit", "View", "Database", "Tools", "Window", "Help"];
 
-export default function MenuBar({sidebarVisible,connectionNames = {}}: Props) {
-  const [sensitiveOpen,setSensitiveOpen]=useState(false);
-  const [securityOpen,setSecurityOpen]=useState(false);
-  const [indexOpen,setIndexOpen]=useState(false);
-  const [healthOpen,setHealthOpen]=useState(false);
-  const [automationOpen,setAutomationOpen]=useState(false);
-  const [workflowOpen,setWorkflowOpen]=useState(false);
-  const [anonymizationOpen,setAnonymizationOpen]=useState(false);
-  const [generatorOpen,setGeneratorOpen]=useState(false);
+export default function MenuBar({onOpenTool,sidebarVisible,connectionNames = {}}: Props) {
   const [comparison,setComparison]=useState<"structure"|"data"|null>(null);
   const [licenseOpen, setLicenseOpen] = useState(false);
   const [active, setActive] = useState<Menu | null>(null);
+  const [submenu, setSubmenu] = useState<string | null>(null);
+  const [placement, setPlacement] = useState({left: 0, top: 0});
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     const outside = (event: PointerEvent) => { if (!ref.current?.contains(event.target as Node)) setActive(null); };
@@ -45,25 +31,52 @@ export default function MenuBar({sidebarVisible,connectionNames = {}}: Props) {
       document.removeEventListener("keydown", escape);
     };
   }, []);
+  useEffect(() => { setSubmenu(null); }, [active]);
   const execute = (action: () => void) => { setActive(null); action(); };
   const {enabled, execute: run} = useCommands();
-  const item = (id: CommandId, checked = false) => { const command = commands.find(c => c.id === id)!; return <Button variant="ghost" disabled={!enabled(id)} onClick={() => execute(() => {void run(id);})}><span>{checked && <Check size={14}/>}</span>{command.label}{command.shortcut && <kbd>{command.shortcut}</kbd>}</Button>; };
+  const item = (id: CommandId, checked = false, label?: string) => { const command = commands.find(c => c.id === id)!; return <Button variant="ghost" disabled={!enabled(id)} onClick={() => execute(() => {void run(id);})}><span>{checked && <Check size={14}/>}</span>{label ?? command.label}{command.shortcut && <kbd>{command.shortcut}</kbd>}</Button>; };
+  const group = (label: string, children: ReactNode) => {
+    const open = (element: HTMLElement) => {
+      const rect = element.getBoundingClientRect();
+      const width = 224;
+      setPlacement({left: rect.right + width <= window.innerWidth ? rect.right - 2 : Math.max(4, rect.left - width + 2), top: Math.max(4, Math.min(rect.top, window.innerHeight - 160))});
+      setSubmenu(label);
+    };
+    return <div className="hex-submenu-anchor" onPointerEnter={event => open(event.currentTarget)}>
+      <Button variant="ghost" className="hex-submenu-trigger" aria-haspopup="true" aria-expanded={submenu === label} onClick={event => { if (submenu === label) setSubmenu(null); else open(event.currentTarget.parentElement ?? event.currentTarget); }} onKeyDown={event => {if(event.key === "ArrowRight") {event.preventDefault(); open(event.currentTarget.parentElement ?? event.currentTarget);}}}><span/>{label}<ChevronRight size={13}/></Button>
+      {submenu === label && <div className="hex-submenu-popup" style={placement} onKeyDown={event => {if(event.key === "ArrowLeft") {event.stopPropagation(); setSubmenu(null); event.currentTarget.parentElement?.querySelector("button")?.focus();}}}>{children}</div>}
+    </div>;
+  };
+  const actionItem = (label: string, action: () => void) => <Button variant="ghost" onClick={() => execute(action)}><span/>{label}</Button>;
+  const tool = (id: ToolId, label: string) => actionItem(label, () => onOpenTool(id));
   return <><nav className="menu-bar relative z-10 flex h-7 shrink-0 items-center border-b border-solid border-border bg-card px-1" aria-label="Application menu" ref={ref}>
     {menus.map(menu => <div className="menu-anchor relative" key={menu}>
-      <Button variant="ghost" className="h-6 px-3 hex-menu-trigger" aria-expanded={active === menu} aria-haspopup="true" onPointerEnter={(event) => { if (event.pointerType === "mouse" || event.pointerType === "pen") setActive(current => current === null ? null : menu); }} onClick={() => setActive(current => current === menu ? null : menu)}>{menu}</Button>
-      {active === menu && <div className="menu-dropdown">
+      <Button variant="ghost" size="compact" className="hex-menu-trigger" aria-expanded={active === menu} aria-haspopup="true" onClick={() => setActive(current => current === menu ? null : menu)}>{menu}</Button>
+      {active === menu && <div className="menu-dropdown" onPointerOver={event => {if (!(event.target as HTMLElement).closest(".hex-submenu-anchor")) setSubmenu(null);}}>
         {menu === "View" ? <>
-          {item('view.sidebar', sidebarVisible)}{item('command.palette')}{item('view.appearance')}
-
+          {item('view.sidebar', sidebarVisible)}{group("Preferences", <>{item('command.palette')}{item('view.appearance')}</>)}
         </> : menu === "File" ? <>
-          {item('connection.new')}{item('query.new')}
-          <Separator className="my-1"/>{item('window.exit')}
+          {group("Create", <>{item('connection.new')}{item('query.new')}</>)}<Separator className="my-1"/>{item('window.exit')}
         </> : menu === "Window" ? <>
-          {item('query.new')}{item('tab.close')}{item('tab.closeOthers')}{item('tab.closeAll')}{item('tab.next')}{item('tab.previous')}{item('tab.home')}<Separator className="my-1"/>{item('window.minimize')}
-          {item('window.maximize')}
-        </> : menu === "Help" ? <>{item('help.shortcuts')}<Separator className="my-1"/>{item('help.about')}<Button variant="ghost" onClick={() => execute(() => setLicenseOpen(true))}><span/>License Management</Button></>
-        : menu === "Database" ? <>{item("database.refresh")}{item("database.backup")}{item("database.restore")}<Separator className="my-1"/>{item("database.administration")}{item("model.new")}<Separator className="my-1"/><Button variant="ghost" onClick={()=>execute(()=>setComparison("structure"))}><span/>Structure Comparison</Button><Button variant="ghost" onClick={()=>execute(()=>setComparison("data"))}><span/>Data Synchronization</Button></> : menu === "Tools" ? <>{item("data.import")}{item("data.export")}{item("query.history")}{item("query.saved")}<Separator className="my-1"/><Button variant="ghost" onClick={()=>execute(()=>setGeneratorOpen(true))}><span/>Data Generator</Button>{item('query.builder')}<Button variant="ghost" onClick={()=>execute(()=>setAnonymizationOpen(true))}><span/>Data Anonymization</Button><Button variant="ghost" onClick={()=>execute(()=>setWorkflowOpen(true))}><span/>Workflow Designer</Button><Button variant="ghost" onClick={()=>execute(()=>setAutomationOpen(true))}><span/>Automation Management</Button><Button variant="ghost" onClick={()=>execute(()=>setHealthOpen(true))}><span/>Database Health</Button><Button variant="ghost" onClick={()=>execute(()=>setIndexOpen(true))}><span/>Smart Index Advisor</Button><Button variant="ghost" onClick={()=>execute(()=>setSecurityOpen(true))}><span/>Database Security Auditor</Button><Button variant="ghost" onClick={()=>execute(()=>setSensitiveOpen(true))}><span/>Sensitive Data Detector</Button></> : <Button variant="ghost" disabled><span/>Undo</Button>}
+          {group("Tabs", <>{item('query.new')}{item('tab.close')}{item('tab.closeOthers')}{item('tab.closeAll')}</>)}
+          {group("Navigation", <>{item('tab.next')}{item('tab.previous')}{item('tab.home')}</>)}
+          <Separator className="my-1"/>{item('window.minimize')}{item('window.maximize')}
+        </> : menu === "Help" ? <>
+          {item('help.shortcuts')}{item('help.about')}{actionItem("License Management", () => setLicenseOpen(true))}
+        </> : menu === "Database" ? <>
+          {item("database.refresh")}<Separator className="my-1"/>
+          {item("database.administration", false, "Administration")}{item("model.new", false, "Model")}
+          {group("Backup & Recovery", <>{item("database.backup", false, "Backup")}{item("database.restore", false, "Restore")}</>)}
+          {group("Comparison & Sync", <>{actionItem("Structure Comparison", () => setComparison("structure"))}{actionItem("Data Synchronization", () => setComparison("data"))}</>)}
+        </> : menu === "Tools" ? <>
+          {group("Data Transfer", <>{item("data.import")}{item("data.export")}{tool("migration", "Migration Wizard")}</>)}
+          {group("SQL Development", <>{item("query.history")}{item("query.saved")}{item('query.builder')}</>)}
+          {group("Data Utilities", <>{tool("generator", "Data Generator")}{tool("anonymization", "Data Anonymization")}</>)}
+          {group("Automation", <>{tool("workflow", "Workflow Designer")}{tool("automation", "Automation Management")}</>)}
+          {group("Analysis & Security", <>{tool("health", "Database Health")}{tool("indexes", "Smart Index Advisor")}{tool("security", "Security Auditor")}{tool("sensitive", "Sensitive Data Detector")}</>)}
+        </> : <Button variant="ghost" disabled><span/>Undo</Button>}
+
       </div>}
     </div>)}
-  </nav>{sensitiveOpen&&<Suspense fallback={null}><SensitiveDetector connectionNames={connectionNames} onClose={()=>setSensitiveOpen(false)}/></Suspense>}{securityOpen&&<Suspense fallback={null}><SecurityAuditor connectionNames={connectionNames} onClose={()=>setSecurityOpen(false)}/></Suspense>}{indexOpen&&<Suspense fallback={null}><IndexAdvisor connectionNames={connectionNames} onClose={()=>setIndexOpen(false)}/></Suspense>}{healthOpen&&<Suspense fallback={null}><HealthDashboard connectionNames={connectionNames} onClose={()=>setHealthOpen(false)}/></Suspense>}{automationOpen&&<Suspense fallback={null}><AutomationDashboard onClose={()=>setAutomationOpen(false)}/></Suspense>}{workflowOpen&&<Suspense fallback={null}><WorkflowDesigner onClose={()=>setWorkflowOpen(false)}/></Suspense>}{anonymizationOpen&&<Suspense fallback={null}><AnonymizationWizard onClose={()=>setAnonymizationOpen(false)}/></Suspense>}{generatorOpen&&<Suspense fallback={null}><DataGenerator connectionNames={connectionNames} onClose={()=>setGeneratorOpen(false)}/></Suspense>}{licenseOpen && <LicenseDialog onClose={() => setLicenseOpen(false)}/>}{comparison==="structure"&&<ComparisonDialog connectionNames={connectionNames} onClose={()=>setComparison(null)}/>}{comparison==="data"&&<DataSyncDialog connectionNames={connectionNames} onClose={()=>setComparison(null)}/>}</>;
+  </nav>{licenseOpen && <LicenseDialog onClose={() => setLicenseOpen(false)}/>}{comparison==="structure"&&<ComparisonDialog onOpenMigration={()=>onOpenTool("migration")} connectionNames={connectionNames} onClose={()=>setComparison(null)}/>}{comparison==="data"&&<DataSyncDialog connectionNames={connectionNames} onClose={()=>setComparison(null)}/>}</>;
 }

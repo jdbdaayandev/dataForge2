@@ -4,9 +4,9 @@
 .df-dialog[data-size="compact"]:has(.hex-create-account) > .df-dialog-header {padding:8px 12px;}
 .df-dialog[data-size="compact"]:has(.hex-create-account) > .df-dialog-footer {padding:8px 14px;}
 .hex-create-account {display:grid;gap:8px;font-size:12px;}
-.hex-create-account > label,.hex-account-field {display:grid;gap:4px;min-width:0;}
+.hex-create-account > label,.hex-account-field {display:grid;gap:var(--df-field-label-gap);min-width:0;}
 .hex-create-account label:has(input[type=checkbox]) {display:flex;align-items:center;gap:8px;}
-.hex-create-account .df-compact-select {width:100%;max-width:none;height:32px;font-size:12px;padding-inline:10px;}
+.hex-create-account .df-compact-select {width:100%;max-width:none;height:var(--df-field-height);min-height:var(--df-field-height);font-size:var(--df-field-font);padding-inline:var(--df-field-padding);border-radius:var(--df-field-radius);}
 .hex-create-account .df-compact-select > span {min-width:0;}
 .hex-create-account p {margin:0;font-size:11px;line-height:1.4;overflow-wrap:anywhere;}
 .hex-account-hint {color:var(--app-muted);}

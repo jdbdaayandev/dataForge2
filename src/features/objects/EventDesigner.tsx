@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {Button,Input,Select,Checkbox} from '../../components/ui';
+import {Button,Input,Select,Checkbox, Textarea } from '../../components/ui';
 import {generateEventSql,eventUnits,type EventDraft} from './event-designer';
 const options=(values:readonly string[])=>values.map(value=>({value,label:value}));
 export default function EventDesigner({database,onClose}:{database:string;onClose:()=>void}){
@@ -13,7 +13,7 @@ export default function EventDesigner({database,onClose}:{database:string;onClos
  {draft.mode==='AT'?<label>Run at <Input size="compact" type="datetime-local" value={draft.at} onChange={e=>update({at:e.target.value})}/></label>:<><label>Interval <Input size="compact" value={draft.interval} onChange={e=>update({interval:e.target.value})}/></label><Select size="compact" label="Unit" value={draft.unit} options={options(eventUnits)} onChange={unit=>update({unit})}/><label>Starts (optional) <Input size="compact" type="datetime-local" value={draft.starts} onChange={e=>update({starts:e.target.value})}/></label><label>Ends (optional) <Input size="compact" type="datetime-local" value={draft.ends} onChange={e=>update({ends:e.target.value})}/></label></>}
  <Checkbox size="compact" checked={draft.preserve} onChange={e=>update({preserve:e.target.checked})} label="Preserve event after completion"/>
  <Checkbox size="compact" checked={draft.enabled} onChange={e=>update({enabled:e.target.checked})} label="Enable on creation (may execute automatically)"/>
- <label>Event body<textarea rows={8} value={draft.body} onChange={e=>update({body:e.target.value})}/></label>
+ <label>Event body<Textarea rows={8} value={draft.body} onChange={e=>update({body:e.target.value})}/></label>
  {error?<p role="status">{error}</p>:<pre>{sql}</pre>}
  <p>Preview only. Dates use the database session time zone. Verify EVENT privileges, scheduler status, future dates and body syntax before execution. Compound bodies must be sent as one CREATE statement.</p>
  {status&&<p role="status">{status}</p>}<div><Button size="compact" onClick={onClose}>Close</Button> <Button size="compact" disabled={!sql} onClick={()=>{void navigator.clipboard.writeText(sql).then(()=>setStatus('SQL copied')).catch(()=>setStatus('Copy failed'))}}>Copy SQL</Button></div></div>;

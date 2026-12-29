@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {Button,Input,Select} from '../../components/ui';
+import {Button,Input,Select, Textarea } from '../../components/ui';
 import {generateViewSql,type ViewDraft} from './view-designer';
 const options=(values:string[])=>values.map(value=>({value,label:value}));
 export default function ViewDesigner({database,name,onClose}:{database:string;name:string;onClose:()=>void}) {
@@ -13,7 +13,7 @@ export default function ViewDesigner({database,name,onClose}:{database:string;na
  <Select size="compact" label="Algorithm" value={draft.algorithm} options={options(['UNDEFINED','MERGE','TEMPTABLE'])} onChange={v=>update('algorithm',v)}/>
  <Select size="compact" label="SQL security" value={draft.security} options={options(['INVOKER','DEFINER'])} onChange={v=>update('security',v)}/>
  <Select size="compact" label="Check option" value={draft.checkOption} options={options(['NONE','LOCAL','CASCADED'])} onChange={v=>update('checkOption',v)}/>
- <label htmlFor="hx-view-select">SELECT definition</label><textarea id="hx-view-select" rows={5} value={draft.select} onChange={e=>update('select',e.target.value)}/>
+ <label htmlFor="hx-view-select">SELECT definition</label><Textarea id="hx-view-select" rows={5} value={draft.select} onChange={e=>update('select',e.target.value)}/>
  {error?<p role="status">{error}</p>:<pre>{sql}</pre>}
  <p>Preview only. ALTER replaces the view definition; verify dependencies, definer and privileges before running SQL in the query editor. Server validation is required.</p>
  {status&&<p role="status">{status}</p>}<div><Button size="compact" onClick={onClose}>Close</Button> <Button size="compact" disabled={!sql} onClick={()=>{void navigator.clipboard.writeText(sql).then(()=>setStatus('SQL copied')).catch(()=>setStatus('Copy failed'))}}>Copy SQL</Button></div></div>;
